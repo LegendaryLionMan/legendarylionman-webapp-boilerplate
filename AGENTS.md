@@ -1,0 +1,79 @@
+# AI Agent Quick-Start & Invariants — WebApp Boilerplate
+
+This repository is a **harness- and LLM-agnostic** template for cross-device (**Mobile + Tablet + Desktop 3-Pane**) Python + zero-build web applications and optional **MiniMax `mmx 1.0.31+`** multimodal studios.
+
+All AI coding agents — Gemini/Antigravity, Claude Code, Codex, VS Code GitHub Copilot, Kilo Code, OpenCode, Hermes, MiniMax, and others — MUST treat this file and [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md) as the single canonical source of truth.
+
+---
+
+## 1. Non-Negotiable Invariants
+
+1. **Cross-Device Responsive UX (Mobile + Tablet + Desktop 3-Pane)**:
+   - Support **Mobile (`360–767px`)** (bottom dock + `env(safe-area-inset-*)`), **Tablet (`768–1023px`)**, and **Desktop 3-Pane (`>= 1024px / 1200px+`)** (collapsible left rail + fluid canvas + docked right inspector).
+   - Enforce **0px horizontal overflow**, **≥ 44×44 px tap targets** on all primary interactive buttons, zero-FOUC `:root[data-theme="..."]` themes, keyboard navigation (`1`/`2`/`3`, `T`, `[`, `?`, `Esc`), Chrome Reading Mode meta tags (`theme-color`, `color-scheme`, `supported-color-schemes`), `prefers-reduced-motion`, `prefers-contrast: more`, and `@media print`.
+2. **Zero-Build & Autonomous Offline HTML Contract**:
+   - `site/` uses plain HTML, CSS custom properties, and vanilla JS with **zero external CDNs or webfont `@import` calls**.
+   - `python -m webapp_starter.cli build` compiles `site/` into a single autonomous offline HTML file in `dist/` with 0 external HTTP(S) resource requests.
+   - Local dev servers (`cli serve`) MUST bind strictly to `127.0.0.1` (never `0.0.0.0`).
+3. **Optional MiniMax `mmx 1.0.31+` Policy**:
+   - MiniMax is **strictly optional** per project: non-AI apps must run, test (`pytest`), bundle (`cli build`), and pass `cli doctor` with exit code `0` even when `mmx` is not installed (pass `--require-mmx` when an AI app requires it).
+   - Whenever MiniMax IS used, route ALL calls through [`src/webapp_starter/mmx.py`](src/webapp_starter/mmx.py):
+     - Pinned models: `MiniMax-M4` (`MiniMax-M3.1-Flash` fast), `MiniMax-H3-Image`, `MiniMax-H3`, `speech-2.8-hd` (+ direct `t2a_v2` HTTPS on Windows), `asr-1.0`, `MiniMax-VLM`, `music-3.0` (blocking `music-2.6` and older).
+     - NEVER combine `--quiet` with `--output json` on `mmx text chat`; use bare Windows `%TEMP%` paths with `--messages-file` for long prompts; use `--aspect-ratio` and `--out` on `image generate`; treat `mmx quota show` timestamps as milliseconds.
+4. **Portable Paths & Zero Secret Leakage**:
+   - Resolve all paths via [`src/webapp_starter/paths.py`](src/webapp_starter/paths.py) (`_find_project_root()`, `Path.home()`, `tempfile.gettempdir()`).
+   - Never hardcode personal user paths (`C:\Users\<user>\...`, `/Users/<user>/...`, `/home/<user>/...`) or commit API keys, tokens, `.env*`, or private keys.
+
+---
+
+## 2. Multi-Agent Workspace Tidiness & Handoff Protocol
+
+Because multiple harnesses and LLMs work on this codebase over time, **strict tidiness is mandatory** (enforced by `tests/test_project_hygiene.py` and [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md)):
+
+| Directory / Path | Exclusive Purpose |
+| :--- | :--- |
+| `src/webapp_starter/` | Production Python modules (`paths.py`, `bundler.py`, `cli.py`, optional `mmx.py`) |
+| `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, optional local assets) |
+| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) |
+| `tests/` | Automated `pytest` unit, hygiene & Playwright multi-viewport E2E tests |
+| `docs/` | Long-form documentation (`TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `header-banner.png`) |
+| `qa_screenshots/` | Deterministic Playwright captures referenced in `README.md` |
+| `dist/` *(gitignored)* | Generated standalone offline HTML builds |
+| OS `%TEMP%` / `.tmp/` *(gitignored)* | Ephemeral scratch scripts, debug dumps, or temporary logs |
+
+### Hard Tidiness Rules for Every Agent Session
+- **NEVER drop scratch files at repo root**: No `REPORT-*.md`, duplicate `PLAN-*.md`, `temp_*.py`, `debug_*.html`, `*.log`, `*.bak`, or ad-hoc `*.png` files in the root folder. `tests/test_project_hygiene.py` fails CI on any unlisted root file.
+- **One canonical source of truth**: Update existing docs in place instead of creating `*-v2.md` / `*-NOTES.md` duplicates.
+- **Clean handoff before stopping**: Delete temporary scratch files, verify `git status` contains only intentional tracked changes, and ensure `pytest` + `security_audit.py` pass before handing off to another agent or human.
+- **Keep skills synced**: `.agents/skills/` and `.github/skills/` MUST stay byte-for-byte identical (checked automatically by `tests/test_project_hygiene.py`).
+
+---
+
+## 3. Mandatory Verification Loop
+
+Run before every commit or handoff:
+
+```powershell
+python -m webapp_starter.cli doctor
+python -m webapp_starter.cli build
+python -m pytest tests/ -q
+python tools/qa_capture.py
+python tools/security_audit.py
+```
+
+Visually inspect regenerated `docs/header-banner.png` and `qa_screenshots/*.png` whenever branding or UI changes.
+
+### Automatic Documentation & Release Gates
+- **Automatic Doc-Sync Gate**: Whenever code, CLI flags, UI layout, MiniMax policies, or tools change, update `README.md`, `AGENTS.md`, `docs/TECHNICAL.md`, `docs/USER_MANUAL.md`, `CHANGELOG.md`, and matching skills in **both** `.agents/skills/` and `.github/skills/` in the same commit cycle.
+- **Mandatory Version Bump & Release Gate**: Before pushing a release to `origin`, ask the user whether to bump the SemVer version (defaulting to `+1` patch), sync the version across `pyproject.toml`, `src/webapp_starter/__init__.py`, `tools/branding.json`, `site/index.html`, `README.md`, and `CHANGELOG.md`, push `main` + tag `vX.Y.Z`, and publish via `gh release create`.
+
+---
+
+## 4. Included Agent Skills (`.agents/skills/` &amp; `.github/skills/`)
+
+Read the matching skill before modifying its subsystem:
+- [`webapp-bootstrap`](.agents/skills/webapp-bootstrap/SKILL.md)
+- [`webapp-mmx-multimodal`](.agents/skills/webapp-mmx-multimodal/SKILL.md)
+- [`webapp-mobile-tablet-ux`](.agents/skills/webapp-mobile-tablet-ux/SKILL.md)
+- [`webapp-qa-validation`](.agents/skills/webapp-qa-validation/SKILL.md)
+- [`maintain-project-docs`](.agents/skills/maintain-project-docs/SKILL.md)

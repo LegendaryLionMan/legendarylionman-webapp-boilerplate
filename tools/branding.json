@@ -1,0 +1,16 @@
+{
+  "eyebrow": "MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC",
+  "title_white": "WEBAPP",
+  "title_gold": "BOILERPLATE",
+  "subtitle": "Cross-Device Web App & Optional Multimodal AI Studio",
+  "description": "Zero-build responsive HTML/CSS/JS, portable Python core, optional MiniMax mmx 1.0.31+ (M4 · H3 · 2.8-HD), autonomous offline HTML bundler & multi-agent tidy QA.",
+  "pills": [
+    { "label": "Mobile · Tablet · Desktop", "tone": "sky" },
+    { "label": "Optional MiniMax M4 + H3", "tone": "pink" },
+    { "label": "Autonomous Offline HTML", "tone": "mint" },
+    { "label": "v1.0.0 · MIT", "tone": "gold" }
+  ],
+  "version": "1.0.0",
+  "device_badge": "3-PANE STUDIO · 127.0.0.1",
+  "status_right": "0 CDNS · 0 OVERFLOW"
+}

@@ -1,0 +1,137 @@
+"""Command-line interface for WebApp Starter.
+
+Commands:
+  - doctor  : Verify Python, portable paths, site/ health, and optional MiniMax mmx 1.0.31+
+  - models  : Print pinned MiniMax M4 / H3 / Speech 2.8 HD / ASR 1.0 / VLM / Music 3.0 matrix
+  - build   : Bundle site/ into a single autonomous offline HTML file in dist/
+  - serve   : Start a local-first HTTP server strictly bound to 127.0.0.1
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import http.server
+import json
+import sys
+from pathlib import Path
+
+from . import APP_NAME, APP_SLUG, __version__
+from .bundler import build_standalone_html
+from .mmx import LATEST_MODELS, mmx_doctor
+from .paths import DIST_DIR, REPO_ROOT, SITE_DIR
+
+
+class _LocalStaticHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "application/javascript; charset=utf-8",
+        ".mjs": "application/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".html": "text/html; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".json": "application/json; charset=utf-8",
+    }
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    site_ok = (SITE_DIR / "index.html").is_file()
+    mmx_info = mmx_doctor()
+    payload = {
+        "app": APP_NAME,
+        "slug": APP_SLUG,
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "paths": {
+            "repo_root": str(REPO_ROOT),
+            "site_dir": str(SITE_DIR),
+            "dist_dir": str(DIST_DIR),
+        },
+        "site_ready": site_ok,
+        "mmx": mmx_info,
+    }
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    if not site_ok:
+        return 1
+    if getattr(args, "require_mmx", False) and not mmx_info.get("installed"):
+        return 1
+    return 0
+
+
+def cmd_models(_args: argparse.Namespace) -> int:
+    print(json.dumps(LATEST_MODELS, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    site_dir = Path(args.site_dir) if args.site_dir else SITE_DIR
+    out_path = Path(args.out) if args.out else (DIST_DIR / f"{APP_SLUG}-standalone.html")
+    built = build_standalone_html(site_dir, out_path)
+    size_kb = built.stat().st_size / 1024.0
+    print(f"Built autonomous offline HTML: {built} ({size_kb:.1f} KB)")
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    serve_dir = Path(args.dir).resolve() if args.dir else SITE_DIR.resolve()
+    if not serve_dir.is_dir():
+        print(f"ERROR: Directory not found: {serve_dir}", file=sys.stderr)
+        return 1
+    host = "127.0.0.1"
+    port = int(args.port)
+    handler = functools.partial(_LocalStaticHandler, directory=str(serve_dir))
+    httpd = http.server.ThreadingHTTPServer((host, port), handler)
+    actual_port = httpd.server_address[1]
+    print(f"{APP_NAME} serving {serve_dir} at http://{host}:{actual_port}/ (Ctrl+C to stop)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down local server.")
+    finally:
+        httpd.server_close()
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=APP_SLUG,
+        description=f"{APP_NAME} — Cross-device web app & optional MiniMax mmx 1.0.31+ CLI",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_doc = sub.add_parser("doctor", help="Inspect Python, site/, paths, and optional MiniMax mmx status")
+    p_doc.add_argument(
+        "--require-mmx",
+        action="store_true",
+        help="Exit non-zero if optional MiniMax mmx CLI is not installed",
+    )
+    p_doc.set_defaults(func=cmd_doctor)
+
+    p_mod = sub.add_parser("models", help="Show pinned MiniMax M4 / H3 / 2.8-HD / ASR / VLM / Music 3.0 models")
+    p_mod.set_defaults(func=cmd_models)
+
+    p_bld = sub.add_parser("build", help="Bundle site/ into a single autonomous offline HTML file")
+    p_bld.add_argument("--site-dir", default=None, help="Source site directory (default: site/)")
+    p_bld.add_argument("--out", "-o", default=None, help="Output HTML path (default: dist/<slug>-standalone.html)")
+    p_bld.set_defaults(func=cmd_build)
+
+    p_srv = sub.add_parser("serve", help="Run a local-first static dev server bound strictly to 127.0.0.1")
+    p_srv.add_argument("--port", "-p", type=int, default=8765, help="Local TCP port (default: 8765)")
+    p_srv.add_argument("--dir", "-d", default=None, help="Directory to serve (default: site/)")
+    p_srv.set_defaults(func=cmd_serve)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

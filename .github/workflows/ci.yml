@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package & pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+      - name: Run CLI doctor (mmx optional) & offline bundler
+        run: |
+          python -m webapp_starter.cli doctor
+          python -m webapp_starter.cli models
+          python -m webapp_starter.cli build
+      - name: Run unit & project hygiene tests
+        run: python -m pytest tests/ -q -m "not browser"
+      - name: Run secret & hardcoded-path security audit
+        run: python tools/security_audit.py

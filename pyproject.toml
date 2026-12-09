@@ -1,0 +1,57 @@
+# pyproject.toml — legendarylionman-webapp-boilerplate
+
+[project]
+name = "legendarylionman-webapp-boilerplate"
+version = "1.0.0"
+description = "Reusable, harness-agnostic Python + zero-build Mobile/Tablet/Desktop web app & optional MiniMax mmx 1.0.31+ multimodal studio boilerplate."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Francisco (LegendaryLionMan)" }]
+keywords = [
+    "boilerplate",
+    "template",
+    "webapp",
+    "responsive",
+    "mobile",
+    "tablet",
+    "desktop",
+    "offline-html",
+    "minimax",
+    "mmx",
+    "ai-agents",
+]
+
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "playwright>=1.50",
+    "Pillow>=10.0",
+]
+
+[project.scripts]
+webapp-starter = "webapp_starter.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate"
+Issues = "https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/issues"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v"
+markers = [
+    "browser: Playwright end-to-end multi-viewport browser tests",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

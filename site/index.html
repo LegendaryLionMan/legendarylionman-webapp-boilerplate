@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en" data-theme="midnight-gold" data-mmx-enabled="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WebApp Starter — Cross-Device Studio</title>
+  <meta name="description" content="Zero-build, offline-ready Mobile, Tablet, and Desktop 3-pane web application starter with optional MiniMax mmx 1.0.31+ multimodality.">
+  <meta name="theme-color" content="#090e1c">
+  <meta name="color-scheme" content="dark light">
+  <meta name="supported-color-schemes" content="dark light">
+  <script>
+    /* Zero-FOUC theme boot before first paint */
+    (function () {
+      var VALID = { "midnight-gold": "#090e1c", "daylight-slate": "#f8fafc", "tokyo-night": "#1a1b26" };
+      try {
+        var saved = localStorage.getItem("webapp_starter_theme");
+        var theme = saved && VALID[saved] ? saved : "midnight-gold";
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", VALID[theme]);
+      } catch (_err) {
+        /* ignore storage restrictions in sandboxed viewers */
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-workspace">Skip to main content</a>
+
+  <header class="app-header" role="banner">
+    <div class="header-left">
+      <button
+        id="sidebar-toggle-btn"
+        class="icon-btn desktop-only"
+        type="button"
+        aria-label="Toggle navigation sidebar"
+        aria-expanded="true"
+        aria-controls="left-rail"
+        title="Toggle sidebar ([)"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M3 5h18v2H3V5zm0 6h12v2H3v-2zm0 6h18v2H3v-2z"/>
+        </svg>
+      </button>
+
+      <div class="brand-cluster">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24">
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8 19L11.8 9h2.4L18 19h-2.5l-.8-2.4h-3.4L10.5 19H8zm4-4.4h2.1L13 11.4l-1 3.2z" fill="currentColor"/>
+            <circle cx="20.2" cy="8.2" r="2.2" fill="#f0c53c"/>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <span class="brand-title">WebApp Starter</span>
+          <span class="brand-meta">v1.0.0 · Cross-Device Studio</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="header-tabs tablet-up" role="tablist" aria-label="Primary studio views">
+      <button class="tab-btn is-active" type="button" role="tab" id="top-tab-workspace" data-view="workspace" aria-selected="true" aria-controls="view-workspace">
+        Workspace
+      </button>
+      <button class="tab-btn mmx-feature" type="button" role="tab" id="top-tab-models" data-view="models" aria-selected="false" aria-controls="view-models">
+        Models <span class="opt-pill">Optional</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" id="top-tab-offline" data-view="offline" aria-selected="false" aria-controls="view-offline">
+        Offline &amp; QA
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <button
+        id="theme-toggle-btn"
+        class="action-btn"
+        type="button"
+        aria-label="Switch color theme"
+        title="Cycle theme (T)"
+      >
+        <span class="theme-dot" aria-hidden="true"></span>
+        <span id="theme-label" class="btn-label">Midnight Gold</span>
+      </button>
+
+      <button
+        id="shortcuts-btn"
+        class="icon-btn tablet-up"
+        type="button"
+        aria-label="Open keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
+      >
+        <span aria-hidden="true">?</span>
+      </button>
+
+      <button
+        id="inspector-toggle-btn"
+        class="icon-btn inspector-drawer-trigger"
+        type="button"
+        aria-label="Toggle live inspector panel"
+        aria-expanded="false"
+        aria-controls="right-inspector"
+        title="Toggle live inspector"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm10 2v10h5V7h-5zm-2 0H5v10h7V7z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="studio-shell" id="studio-shell">
+    <!-- Pane 1: Desktop Collapsible Navigation Rail -->
+    <aside id="left-rail" class="left-rail" aria-label="Workspace navigation">
+      <div class="rail-section">
+        <p class="rail-eyebrow">NAVIGATION</p>
+        <button class="rail-item is-active" type="button" data-view="workspace" aria-current="page">
+          <span class="rail-key" aria-hidden="true">1</span>
+          <span>Studio Workspace</span>
+        </button>
+        <button class="rail-item mmx-feature" type="button" data-view="models">
+          <span class="rail-key" aria-hidden="true">2</span>
+          <span>MiniMax AI (Optional)</span>
+        </button>
+        <button class="rail-item" type="button" data-view="offline">
+          <span class="rail-key" aria-hidden="true">3</span>
+          <span>Offline &amp; QA Ready</span>
+        </button>
+      </div>
+
+      <div class="rail-section">
+        <p class="rail-eyebrow">CURATED THEMES</p>
+        <div class="theme-list" role="group" aria-label="Choose theme">
+          <button class="theme-chip is-active" type="button" data-set-theme="midnight-gold" aria-pressed="true">
+            <span class="swatch swatch-midnight"></span>Midnight Gold
+          </button>
+          <button class="theme-chip" type="button" data-set-theme="daylight-slate" aria-pressed="false">
+            <span class="swatch swatch-daylight"></span>Daylight Slate
+          </button>
+          <button class="theme-chip" type="button" data-set-theme="tokyo-night" aria-pressed="false">
+            <span class="swatch swatch-tokyo"></span>Tokyo Night
+          </button>
+        </div>
+      </div>
+
+      <div class="rail-section rail-footer-card">
+        <p class="rail-eyebrow">PORTABLE RUNTIME</p>
+        <p class="rail-note">
+          Zero build step, zero external CDNs, strict <code>127.0.0.1</code> dev server, and 1-command standalone offline HTML export.
+        </p>
+        <span class="status-badge" id="rail-runtime-badge">Zero-CDN Ready</span>
+      </div>
+    </aside>
+
+    <!-- Pane 2: Primary Responsive Workspace Canvas -->
+    <main id="main-workspace" class="workspace-canvas" tabindex="-1">
+      <!-- VIEW 1: WORKSPACE -->
+      <section id="view-workspace" class="view-panel is-active" role="tabpanel" aria-labelledby="top-tab-workspace">
+        <article class="hero-card">
+          <div class="hero-copy">
+            <p class="eyebrow">MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC</p>
+            <h1>Build fast, offline-capable web studios that stay clean across every device.</h1>
+            <p class="lead">
+              A production-ready Python + plain HTML/CSS/JS starter engineered for phones, portrait &amp; landscape tablets, and wide desktop screens — with optional MiniMax <code>mmx 1.0.31+</code> multimodality whenever your app needs AI.
+            </p>
+            <div class="hero-badges">
+              <span class="pill pill-gold">0px Overflow</span>
+              <span class="pill pill-sky">44×44px Touch</span>
+              <span class="pill pill-mint">Offline HTML Bundle</span>
+              <span class="pill pill-violet">Multi-Agent Tidy</span>
+            </div>
+          </div>
+          <div class="hero-metrics" aria-label="Architecture summary">
+            <div class="metric-tile">
+              <span class="metric-value" id="metric-breakpoint">Desktop</span>
+              <span class="metric-label">Active Layout</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-value">0 CDNs</span>
+              <span class="metric-label">External Calls</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-value">3 Themes</span>
+              <span class="metric-label">Zero-FOUC CSS</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-value">Optional</span>
+              <span class="metric-label">MiniMax mmx</span>
+            </div>
+          </div>
+        </article>
+
+        <div class="workspace-grid">
+          <!-- Card A: Interactive Project Kickoff Checklist (Core Non-AI Feature) -->
+          <article class="studio-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">CORE STARTER WIDGET</p>
+                <h2>Launch Checklist</h2>
+              </div>
+              <span class="count-pill" id="checklist-progress">0 / 4 done</span>
+            </div>
+            <p class="card-desc">
+              Persisted locally in <code>localStorage</code> with zero backend required. Replace or extend this card with your app's primary workflow.
+            </p>
+            <ul class="checklist" id="starter-checklist">
+              <li>
+                <label class="check-row">
+                  <input type="checkbox" data-task-id="bootstrap">
+                  <span>Run <code>python tools/bootstrap.py --name ... --slug ...</code></span>
+                </label>
+              </li>
+              <li>
+                <label class="check-row">
+                  <input type="checkbox" data-task-id="banner">
+                  <span>Regenerate <code>docs/header-banner.png</code> via <code>tools/render_branding.py</code></span>
+                </label>
+              </li>
+              <li>
+                <label class="check-row">
+                  <input type="checkbox" data-task-id="qa">
+                  <span>Pass <code>pytest</code>, <code>tools/qa_capture.py</code> &amp; <code>tools/security_audit.py</code></span>
+                </label>
+              </li>
+              <li>
+                <label class="check-row">
+                  <input type="checkbox" data-task-id="bundle">
+                  <span>Export standalone HTML via <code>python -m webapp_starter.cli build</code></span>
+                </label>
+              </li>
+            </ul>
+            <div class="card-footer-row">
+              <button id="reset-checklist-btn" class="secondary-btn" type="button">Reset Checklist</button>
+              <button id="copy-bootstrap-btn" class="primary-btn" type="button">Copy Bootstrap CLI</button>
+            </div>
+          </article>
+
+          <!-- Card B: Optional MiniMax mmx 1.0.31+ Modality Sandbox -->
+          <article class="studio-card mmx-feature" id="mmx-sandbox-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">OPTIONAL MULTIMODAL AI · MMX 1.0.31+</p>
+                <h2>MiniMax Command Preview</h2>
+              </div>
+              <span class="opt-pill">Opt-In</span>
+            </div>
+            <p class="card-desc">
+              MiniMax is strictly optional — non-AI apps run cleanly without it. When needed, pick a modality below to preview pinned M4 / H3 / 2.8-HD flags:
+            </p>
+
+            <div class="chip-row" id="modality-chips" role="group" aria-label="Select MiniMax modality">
+              <button class="chip is-active" type="button" data-modality="text" aria-pressed="true">M4 Text</button>
+              <button class="chip" type="button" data-modality="image" aria-pressed="false">H3-Image</button>
+              <button class="chip" type="button" data-modality="video" aria-pressed="false">H3 Video</button>
+              <button class="chip" type="button" data-modality="speech" aria-pressed="false">Speech 2.8 HD</button>
+              <button class="chip" type="button" data-modality="asr" aria-pressed="false">ASR 1.0</button>
+              <button class="chip" type="button" data-modality="vision" aria-pressed="false">VLM</button>
+              <button class="chip" type="button" data-modality="music" aria-pressed="false">Music 3.0</button>
+            </div>
+
+            <label class="field-label" for="sandbox-prompt">Prompt / Input</label>
+            <input
+              id="sandbox-prompt"
+              class="text-input"
+              type="text"
+              value="Design a clean cross-device dashboard layout with high contrast"
+              autocomplete="off"
+            >
+
+            <div class="code-box" aria-live="polite">
+              <pre><code id="sandbox-command">mmx text chat --model MiniMax-M4 --max-tokens 4096 --message "user:Design a clean cross-device dashboard layout with high contrast" --output json</code></pre>
+            </div>
+
+            <div class="card-footer-row">
+              <span class="hint-text" id="sandbox-caveat">Never combine --quiet with --output json on text chat.</span>
+              <button id="copy-mmx-btn" class="primary-btn" type="button">Copy Command</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW 2: OPTIONAL MINIMAX MODELS MATRIX -->
+      <section id="view-models" class="view-panel mmx-feature" role="tabpanel" aria-labelledby="top-tab-models" hidden>
+        <article class="studio-card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">OPTIONAL MULTIMODAL ENGINE · SRC/WEBAPP_STARTER/MMX.PY</p>
+              <h2>Pinned MiniMax <code>mmx 1.0.31+</code> Model Policy</h2>
+            </div>
+            <span class="opt-pill">Optional Per Project</span>
+          </div>
+          <p class="card-desc">
+            Every project starts with zero hard AI dependencies (<code>cli doctor</code> exits 0 even without <code>mmx</code>). Whenever an app opts into MiniMax, route all calls through <code>mmx.py</code> so these latest models and Windows safeguards stay locked.
+          </p>
+
+          <div class="model-grid">
+            <div class="model-card">
+              <span class="model-tag">TEXT &amp; CODE</span>
+              <h3>MiniMax-M4</h3>
+              <p>Primary reasoning &amp; generation model (<code>MiniMax-M3.1-Flash</code> fast fallback). Uses bare <code>%TEMP%</code> <code>--messages-file</code> for long JSON prompts.</p>
+            </div>
+            <div class="model-card">
+              <span class="model-tag">IMAGE</span>
+              <h3>MiniMax-H3-Image</h3>
+              <p>High-craft 2K imagery with <code>--aspect-ratio</code>, <code>--area 2K</code>, <code>--out</code>, and 1–16 <code>--image</code> consistency refs.</p>
+            </div>
+            <div class="model-card">
+              <span class="model-tag">VIDEO</span>
+              <h3>MiniMax-H3</h3>
+              <p>4–15s clips with <code>--resolution 768P/2K</code>, <code>--ratio 16:9</code>, first/last frame, and reference images. Always preflight quota first.</p>
+            </div>
+            <div class="model-card">
+              <span class="model-tag">SPEECH TTS</span>
+              <h3>speech-2.8-hd</h3>
+              <p>Expressive narration via CLI or direct HTTPS <code>t2a_v2</code> helper (prevents Windows CLI truncation and supports <code>voice_modify.intensity</code>).</p>
+            </div>
+            <div class="model-card">
+              <span class="model-tag">ASR &amp; VISION</span>
+              <h3>asr-1.0 · MiniMax-VLM</h3>
+              <p>Word-level <code>verbose_json</code> transcription alignment plus automated visual QA screenshot inspection via <code>mmx vision describe</code>.</p>
+            </div>
+            <div class="model-card model-card-warn">
+              <span class="model-tag">MUSIC POLICY</span>
+              <h3>music-3.0 Only</h3>
+              <p>Open-weights <code>MiniMax-Music3</code> via <code>WEBAPP_STARTER_MUSIC_API_URL</code>. Legacy <code>music-2.6</code> and older are explicitly blocked.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 3: OFFLINE & MULTI-VIEWPORT QA -->
+      <section id="view-offline" class="view-panel" role="tabpanel" aria-labelledby="top-tab-offline" hidden>
+        <div class="workspace-grid">
+          <article class="studio-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">AUTONOMOUS SINGLE-FILE HTML</p>
+                <h2>Zero-CDN Offline Bundler</h2>
+              </div>
+              <span class="status-badge">Verified</span>
+            </div>
+            <p class="card-desc">
+              Run <code>python -m webapp_starter.cli build</code> to inline CSS, JS, and local assets into <code>dist/webapp-starter-standalone.html</code>. Open it anywhere — air-gapped desktop, iPad, or phone — with zero external network requests.
+            </p>
+            <dl class="kv-list">
+              <div class="kv-row"><dt>External Fonts / CDNs</dt><dd>0 (System font stack + inline SVG)</dd></div>
+              <div class="kv-row"><dt>Local Dev Binding</dt><dd><code>127.0.0.1</code> strictly (never <code>0.0.0.0</code>)</dd></div>
+              <div class="kv-row"><dt>Reading Mode &amp; A11y</dt><dd><code>theme-color</code>, <code>color-scheme</code>, ARIA, print CSS</dd></div>
+              <div class="kv-row"><dt>Secret Hygiene</dt><dd><code>tools/security_audit.py</code> + root tidiness test</dd></div>
+            </dl>
+          </article>
+
+          <article class="studio-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">PLAYWRIGHT + LIVE BROWSER QA</p>
+                <h2>Responsive Breakpoint Matrix</h2>
+              </div>
+              <span class="status-badge">6 Captures</span>
+            </div>
+            <p class="card-desc">
+              <code>tools/qa_capture.py</code> and <code>tests/test_e2e_browser.py</code> assert <strong>0 console errors</strong>, <strong>0px horizontal overflow</strong>, and <strong>≥ 44×44px tap targets</strong> across all form factors:
+            </p>
+            <dl class="kv-list">
+              <div class="kv-row"><dt>Mobile</dt><dd><code>360×800</code> &amp; <code>390×844</code> · Bottom dock + safe areas</dd></div>
+              <div class="kv-row"><dt>Tablet Portrait</dt><dd><code>768×1024</code> · Adaptive cards + header tabs</dd></div>
+              <div class="kv-row"><dt>Tablet Landscape</dt><dd><code>1024×768</code> · Desktop rail + split workspace</dd></div>
+              <div class="kv-row"><dt>Desktop 3-Pane</dt><dd><code>1280×800</code> &amp; <code>1440×900</code> · Rail + Canvas + Inspector</dd></div>
+            </dl>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Pane 3: Contextual Live Inspector (Docked on Wide Desktop >= 1200px, Drawer on Mobile/Tablet) -->
+    <aside id="right-inspector" class="right-inspector" aria-label="Live environment inspector">
+      <div class="inspector-head">
+        <div>
+          <p class="eyebrow">LIVE INSPECTOR</p>
+          <h2>Device &amp; State</h2>
+        </div>
+        <button id="inspector-close-btn" class="icon-btn inspector-close" type="button" aria-label="Close inspector">
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+
+      <dl class="inspector-dl">
+        <div class="inspector-row">
+          <dt>Viewport</dt>
+          <dd id="insp-viewport">—</dd>
+        </div>
+        <div class="inspector-row">
+          <dt>Breakpoint</dt>
+          <dd id="insp-breakpoint">—</dd>
+        </div>
+        <div class="inspector-row">
+          <dt>Theme</dt>
+          <dd id="insp-theme">midnight-gold</dd>
+        </div>
+        <div class="inspector-row">
+          <dt>Network</dt>
+          <dd id="insp-network">Online</dd>
+        </div>
+        <div class="inspector-row">
+          <dt>Reduced Motion</dt>
+          <dd id="insp-motion">No preference</dd>
+        </div>
+        <div class="inspector-row mmx-feature">
+          <dt>Selected Model</dt>
+          <dd id="insp-model">MiniMax-M4</dd>
+        </div>
+      </dl>
+
+      <div class="inspector-card">
+        <p class="eyebrow">KEYBOARD SHORTCUTS</p>
+        <ul class="shortcut-mini">
+          <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Switch studio view</li>
+          <li><kbd>T</kbd> Cycle curated themes</li>
+          <li><kbd>[</kbd> Toggle desktop sidebar</li>
+          <li><kbd>?</kbd> Full shortcuts guide</li>
+        </ul>
+      </div>
+
+      <div class="inspector-card">
+        <p class="eyebrow">HARNESS-AGNOSTIC</p>
+        <p class="rail-note">
+          Single canonical <code>AGENTS.md</code> + <code>docs/STRUCTURE-POLICY.md</code> with pointers for Claude, Gemini, Copilot, Codex, OpenCode, Kilo Code &amp; Hermes.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Mobile Bottom Navigation Dock (Safe-Area Aware, >= 44x44px Tap Targets) -->
+  <nav class="mobile-dock" role="tablist" aria-label="Mobile view navigation">
+    <button class="dock-btn is-active" type="button" role="tab" data-view="workspace" aria-selected="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path fill="currentColor" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+      </svg>
+      <span>Workspace</span>
+    </button>
+    <button class="dock-btn mmx-feature" type="button" role="tab" data-view="models" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path fill="currentColor" d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/>
+      </svg>
+      <span>Models</span>
+    </button>
+    <button class="dock-btn" type="button" role="tab" data-view="offline" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path fill="currentColor" d="M12 2L4 5v6.1c0 5 3.4 9.7 8 10.9 4.6-1.2 8-5.9 8-10.9V5l-8-3zm-1 14l-4-4 1.4-1.4L11 13.2l5.6-5.6L18 9l-7 7z"/>
+      </svg>
+      <span>Offline</span>
+    </button>
+  </nav>
+
+  <!-- Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
+    <div class="modal-card">
+      <div class="card-head">
+        <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
+        <button id="shortcuts-close-btn" class="icon-btn" type="button" aria-label="Close shortcuts dialog">×</button>
+      </div>
+      <dl class="kv-list">
+        <div class="kv-row"><dt><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd>Switch Workspace / Models / Offline views</dd></div>
+        <div class="kv-row"><dt><kbd>T</kbd></dt><dd>Cycle themes (Midnight Gold → Daylight Slate → Tokyo Night)</dd></div>
+        <div class="kv-row"><dt><kbd>[</kbd></dt><dd>Collapse / expand desktop navigation rail</dd></div>
+        <div class="kv-row"><dt><kbd>?</kbd></dt><dd>Open this shortcuts cheatsheet</dd></div>
+        <div class="kv-row"><dt><kbd>Esc</kbd></dt><dd>Close open modal, drawer, or toast</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Drawer backdrop for mobile/tablet inspector -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <!-- Accessible Live Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

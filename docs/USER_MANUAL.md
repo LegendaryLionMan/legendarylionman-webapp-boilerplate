@@ -1,0 +1,88 @@
+# User Manual — WebApp Boilerplate
+
+This guide explains how to instantiate a new project from `legendarylionman-webapp-boilerplate`, customize branding, run and bundle the app locally, work cleanly across multiple AI harnesses, and sync global harness rules.
+
+---
+
+## 1. Creating a New Project from This GitHub Template
+
+### Option A — GitHub UI
+1. Open `https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate`.
+2. Click **Use this template → Create a new repository**.
+3. Clone your new repository locally (or open it in a cloud dev session).
+
+### Option B — GitHub CLI (`gh`)
+```powershell
+gh repo create my-new-studio --template LegendaryLionMan/legendarylionman-webapp-boilerplate --public --clone
+cd my-new-studio
+```
+
+---
+
+## 2. Bootstrapping Your Project in One Command
+
+Install development dependencies and run `tools/bootstrap.py`:
+
+```powershell
+pip install -e ".[dev]"
+
+# Preview changes safely first
+python tools/bootstrap.py --name "Aura Studio" --slug aura-studio --description "My cross-device studio" --dry-run
+
+# Apply rename, update branding.json, reset CHANGELOG.md & render new docs/header-banner.png
+python tools/bootstrap.py --name "Aura Studio" --slug aura-studio --description "My cross-device studio" --render-banner
+
+# Re-install editable package under the new package name
+pip install -e ".[dev]"
+```
+
+### Non-AI Web Apps (Disabling Optional MiniMax UI)
+If your new project does **not** use MiniMax AI, pass `--without-mmx`:
+```powershell
+python tools/bootstrap.py --name "Budget Tracker" --slug budget-tracker --description "Offline personal finance app" --without-mmx --render-banner
+```
+This sets `data-mmx-enabled="false"` in `site/index.html` so the optional MiniMax panels stay hidden while `mmx.py` remains cleanly dormant if you ever opt in later.
+
+---
+
+## 3. Running, Bundling & Customizing Branding
+
+```powershell
+# Verify Python, paths, site/, and optional MiniMax mmx 1.0.31+
+python -m webapp_starter.cli doctor
+
+# Run local dev server (strictly http://127.0.0.1:8765/)
+python -m webapp_starter.cli serve --port 8765
+
+# Build a 100% standalone offline HTML bundle in dist/
+python -m webapp_starter.cli build
+
+# Re-render docs/header-banner.png after editing tools/branding.json
+python tools/render_branding.py
+```
+
+---
+
+## 4. Keyboard Shortcuts & Cross-Device Controls
+
+| Shortcut / Control | Action |
+| :--- | :--- |
+| `1` / `2` / `3` | Switch between **Workspace**, **Models (Optional)**, and **Offline & QA** views |
+| `T` | Cycle themes (`Midnight Gold` → `Daylight Slate` → `Tokyo Night`) |
+| `[` | Collapse / expand the Desktop left navigation rail (`>= 1024px`) |
+| `?` | Open the Keyboard Shortcuts cheatsheet dialog |
+| `Esc` | Close open modal, mobile/tablet inspector drawer, or toast notification |
+
+---
+
+## 5. Working Across Multiple AI Harnesses & Cloud Sessions
+
+This repository works cleanly with **Antigravity / Gemini**, **Claude Code**, **OpenAI Codex**, **VS Code GitHub Copilot**, **Kilo Code**, **OpenCode**, **Hermes**, and **MiniMax**:
+- Every harness automatically discovers its entry guide (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`) and points to the single canonical rulebook (`AGENTS.md` + `docs/STRUCTURE-POLICY.md`).
+- Reusable skills live identically in `.agents/skills/` and `.github/skills/` and are parity-checked by `pytest`.
+- To apply your global engineering rules at the **harness level** on any PC or cloud workstation:
+  ```powershell
+  python tools/install_harness_rules.py
+  python tools/install_harness_rules.py --check
+  ```
+  Pass `--uninstall` at any time to cleanly remove the delimited standards block without touching your other notes.
