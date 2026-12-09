@@ -26,7 +26,16 @@ REPO_ROOT: Path = Path(
 ).resolve()
 SITE_DIR: Path = Path(os.environ.get("WEBAPP_STARTER_SITE_DIR") or (REPO_ROOT / "site"))
 DIST_DIR: Path = Path(os.environ.get("WEBAPP_STARTER_DIST_DIR") or (REPO_ROOT / "dist"))
-DOCS_DIR: Path = Path(os.environ.get("WEBAPP_STARTER_DOCS_DIR") or (REPO_ROOT / "docs"))
+DOCS_DIR: Path = Path(os.environ.get("WEBAPP_STARTER_DOCS_DIR") or (REPO_ROOT / "04. Documentation"))
+PROJECT_STATUS_PATH: Path = REPO_ROOT / "project-status.json"
+LIFECYCLE_DIRS: dict[str, Path] = {
+    "00": REPO_ROOT / "00. Requirements",
+    "01": REPO_ROOT / "01. Planning",
+    "02": REPO_ROOT / "02. Implementation",
+    "03": REPO_ROOT / "03. Testing",
+    "04": DOCS_DIR,
+    "05": REPO_ROOT / "05. Go-Live",
+}
 TOOLS_DIR: Path = REPO_ROOT / "tools"
 QA_SCREENSHOTS_DIR: Path = REPO_ROOT / "qa_screenshots"
 

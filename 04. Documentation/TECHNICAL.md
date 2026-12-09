@@ -8,22 +8,23 @@ This document describes the modular architecture, responsive layout system, opti
 
 ```mermaid
 flowchart LR
-    CLI["src/webapp_starter/cli.py\ndoctor · models · build · serve"] --> Paths["paths.py\nPortable Root Discovery"]
+    CLI["src/webapp_starter/cli.py\nstatus · doctor · models · build · serve"] --> Paths["paths.py\nPortable Root Discovery"]
     CLI --> Bundler["bundler.py\nZero-CDN Standalone HTML"]
     CLI -. "optional" .-> MMX["mmx.py\nMiniMax mmx 1.0.31+"]
     Site["site/\nindex.html · styles.css · app.js"] --> Bundler
     Bundler --> Dist["dist/webapp-starter-standalone.html"]
-    Tools["tools/\nbootstrap · render_branding\nqa_capture · security_audit\ninstall_harness_rules"] --> QA["docs/header-banner.png\nqa_screenshots/*.png"]
+    Tools["tools/\nbootstrap · render_branding\nqa_capture · security_audit\ninstall_harness_rules"] --> QA["04. Documentation/header-banner.png\nqa_screenshots/*.png"]
 ```
 
 ---
 
 ## 2. Python Core Modules (`src/webapp_starter/`)
 
-- **`paths.py`**: Walks upward from `Path(__file__).resolve()` until `pyproject.toml` is found (`_find_project_root()`), resolving `REPO_ROOT`, `SITE_DIR`, `DIST_DIR`, `DOCS_DIR`, `TOOLS_DIR`, and `QA_SCREENSHOTS_DIR` with `WEBAPP_STARTER_*` env overrides and `default_temp_dir()` via `tempfile.gettempdir()`.
+- **`paths.py`**: Walks upward from `Path(__file__).resolve()` until `pyproject.toml` is found (`_find_project_root()`), resolving `REPO_ROOT`, `SITE_DIR`, `DIST_DIR`, `DOCS_DIR` (`04. Documentation/`), `LIFECYCLE_DIRS` (`00`–`05`), `PROJECT_STATUS_PATH` (`project-status.json`), `TOOLS_DIR`, and `QA_SCREENSHOTS_DIR` with `WEBAPP_STARTER_*` env overrides and `default_temp_dir()` via `tempfile.gettempdir()`.
 - **`bundler.py`**: Compiles `site/index.html` into a single offline-capable HTML file in `dist/` by inlining local `<link rel="stylesheet">`, `<script src="...">`, and `<img>` assets as data URIs, then asserting zero external `http(s)://` stylesheet/script/font references (`strict_offline=True`).
 - **`cli.py`**:
-  - `doctor [--require-mmx]`: Validates Python runtime, portable paths, `site/index.html`, and optional `mmx` status. Returns `0` when `site/` is healthy even if `mmx` is absent, unless `--require-mmx` is supplied.
+  - `status [--stage 00..05] [--focus "..."]`: Reads or updates `project-status.json` for `00`–`05` stage tracking and agent handoffs.
+  - `doctor [--require-mmx]`: Validates Python runtime, portable paths, `project-status.json`, `site/index.html`, and optional `mmx` status. Returns `0` when `site/` is healthy even if `mmx` is absent, unless `--require-mmx` is supplied.
   - `models`: Prints pinned MiniMax model IDs as JSON.
   - `build [--site-dir] [--out]`: Generates the standalone offline HTML bundle.
   - `serve [--port 8765] [--dir site]`: Starts a local `ThreadingHTTPServer` bound strictly to `127.0.0.1` with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.

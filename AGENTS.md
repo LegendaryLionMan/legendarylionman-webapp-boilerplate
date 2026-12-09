@@ -2,7 +2,9 @@
 
 This repository is a **harness- and LLM-agnostic** template for cross-device (**Mobile + Tablet + Desktop 3-Pane**) Python + zero-build web applications and optional **MiniMax `mmx 1.0.31+`** multimodal studios.
 
-All AI coding agents — Gemini/Antigravity, Claude Code, Codex, VS Code GitHub Copilot, Kilo Code, OpenCode, Hermes, MiniMax, and others — MUST treat this file and [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md) as the single canonical source of truth.
+All AI coding agents — Gemini/Antigravity, Claude Code, Codex, VS Code GitHub Copilot, Kilo Code, OpenCode, Hermes, MiniMax, and others — MUST treat this file and [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md) as the single canonical source of truth.
+
+Start each session by running `python -m webapp_starter.cli status` and reading [`project-status.json`](project-status.json), [`00. Requirements/REQUIREMENTS.md`](00.%20Requirements/REQUIREMENTS.md), and the active stage document (plus [`03. Testing/BUG_REPORT.md`](03.%20Testing/BUG_REPORT.md) during debug sessions).
 
 ---
 
@@ -28,15 +30,21 @@ All AI coding agents — Gemini/Antigravity, Claude Code, Codex, VS Code GitHub 
 
 ## 2. Multi-Agent Workspace Tidiness & Handoff Protocol
 
-Because multiple harnesses and LLMs work on this codebase over time, **strict tidiness is mandatory** (enforced by `tests/test_project_hygiene.py` and [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md)):
+Because multiple harnesses and LLMs work on this codebase over time, **strict tidiness is mandatory** (enforced by `tests/test_project_hygiene.py` and [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md)):
 
 | Directory / Path | Exclusive Purpose |
 | :--- | :--- |
+| `project-status.json` | Active lifecycle stage (`00`–`05`) &amp; current focus manifest |
+| `00. Requirements/` | Product brief, stable requirement IDs &amp; acceptance criteria (`REQUIREMENTS.md`) |
+| `01. Planning/` | Milestones, architecture decisions (`PLAN.md`) &amp; backlog experiments (`IDEAS.md`) |
+| `02. Implementation/` | Implementation map (`README.md`) &amp; core/optional modules (`MODULES.md`) |
+| `03. Testing/` | Verification matrix/evidence (`TESTING.md`) &amp; reusable debug log (`BUG_REPORT.md`) |
+| `04. Documentation/` | `TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `SKILLS.md`, `header-banner.png` |
+| `05. Go-Live/` | SemVer release, verification &amp; publishing checklist (`RELEASE.md`) |
 | `src/webapp_starter/` | Production Python modules (`paths.py`, `bundler.py`, `cli.py`, optional `mmx.py`) |
 | `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, optional local assets) |
 | `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) |
-| `tests/` | Automated `pytest` unit, hygiene & Playwright multi-viewport E2E tests |
-| `docs/` | Long-form documentation (`TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `header-banner.png`) |
+| `tests/` | Automated `pytest` unit, hygiene &amp; Playwright multi-viewport E2E tests |
 | `qa_screenshots/` | Deterministic Playwright captures referenced in `README.md` |
 | `dist/` *(gitignored)* | Generated standalone offline HTML builds |
 | OS `%TEMP%` / `.tmp/` *(gitignored)* | Ephemeral scratch scripts, debug dumps, or temporary logs |
@@ -54,6 +62,7 @@ Because multiple harnesses and LLMs work on this codebase over time, **strict ti
 Run before every commit or handoff:
 
 ```powershell
+python -m webapp_starter.cli status
 python -m webapp_starter.cli doctor
 python -m webapp_starter.cli build
 python -m pytest tests/ -q
@@ -61,11 +70,11 @@ python tools/qa_capture.py
 python tools/security_audit.py
 ```
 
-Visually inspect regenerated `docs/header-banner.png` and `qa_screenshots/*.png` whenever branding or UI changes.
+Visually inspect regenerated `04. Documentation/header-banner.png` and `qa_screenshots/*.png` whenever branding or UI changes.
 
 ### Automatic Documentation & Release Gates
-- **Automatic Doc-Sync Gate**: Whenever code, CLI flags, UI layout, MiniMax policies, or tools change, update `README.md`, `AGENTS.md`, `docs/TECHNICAL.md`, `docs/USER_MANUAL.md`, `CHANGELOG.md`, and matching skills in **both** `.agents/skills/` and `.github/skills/` in the same commit cycle.
-- **Mandatory Version Bump & Release Gate**: Before pushing a release to `origin`, ask the user whether to bump the SemVer version (defaulting to `+1` patch), sync the version across `pyproject.toml`, `src/webapp_starter/__init__.py`, `tools/branding.json`, `site/index.html`, `README.md`, and `CHANGELOG.md`, push `main` + tag `vX.Y.Z`, and publish via `gh release create`.
+- **Automatic Doc-Sync Gate**: Whenever code, CLI flags, UI layout, MiniMax policies, or tools change, update `README.md`, `AGENTS.md`, `04. Documentation/TECHNICAL.md`, `04. Documentation/USER_MANUAL.md`, `CHANGELOG.md`, and matching skills in **both** `.agents/skills/` and `.github/skills/` in the same commit cycle.
+- **Mandatory Version Bump & Release Gate**: Follow [`05. Go-Live/RELEASE.md`](05.%20Go-Live/RELEASE.md) — always default to `+1` patch increments unless the user approves a major/minor jump (proactively recommend a bigger jump whenever accumulated changes warrant one). Sync the version across `pyproject.toml`, `src/webapp_starter/__init__.py`, `tools/branding.json`, `site/index.html`, `README.md`, and `CHANGELOG.md`, push `main` + tag `vX.Y.Z`, and publish via `gh release create`.
 
 ---
 

@@ -10,16 +10,17 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install package & pytest
         run: |
           python -m pip install --upgrade pip
           pip install -e . pytest
-      - name: Run CLI doctor (mmx optional) & offline bundler
+      - name: Run CLI status, doctor (mmx optional) & offline bundler
         run: |
+          python -m webapp_starter.cli status
           python -m webapp_starter.cli doctor
           python -m webapp_starter.cli models
           python -m webapp_starter.cli build

@@ -23,6 +23,7 @@ ALLOWED_ROOT_FILES = {
     "LICENSE",
     "README.md",
     "SECURITY.md",
+    "project-status.json",
     "pyproject.toml",
 }
 
@@ -33,9 +34,14 @@ ALLOWED_ROOT_DIRS = {
     ".pytest_cache",
     ".tmp",
     ".venv",
+    "00. Requirements",
+    "01. Planning",
+    "02. Implementation",
+    "03. Testing",
+    "04. Documentation",
+    "05. Go-Live",
     "__pycache__",
     "dist",
-    "docs",
     "qa_screenshots",
     "site",
     "src",
@@ -63,6 +69,7 @@ def test_required_governance_and_harness_files_exist():
         "SECURITY.md",
         "LICENSE",
         "pyproject.toml",
+        "project-status.json",
         ".editorconfig",
         ".gitignore",
         ".github/copilot-instructions.md",
@@ -71,10 +78,20 @@ def test_required_governance_and_harness_files_exist():
         ".github/ISSUE_TEMPLATE/bug_report.md",
         ".github/ISSUE_TEMPLATE/feature_request.md",
         ".github/workflows/ci.yml",
-        "docs/TECHNICAL.md",
-        "docs/USER_MANUAL.md",
-        "docs/STRUCTURE-POLICY.md",
-        "docs/HARNESS-RULES.md",
+        "00. Requirements/REQUIREMENTS.md",
+        "01. Planning/PLAN.md",
+        "01. Planning/IDEAS.md",
+        "02. Implementation/README.md",
+        "02. Implementation/MODULES.md",
+        "03. Testing/TESTING.md",
+        "03. Testing/BUG_REPORT.md",
+        "04. Documentation/TECHNICAL.md",
+        "04. Documentation/USER_MANUAL.md",
+        "04. Documentation/STRUCTURE-POLICY.md",
+        "04. Documentation/HARNESS-RULES.md",
+        "04. Documentation/SKILLS.md",
+        "04. Documentation/header-banner.png",
+        "05. Go-Live/RELEASE.md",
         "site/index.html",
         "site/styles.css",
         "site/app.js",
@@ -99,7 +116,15 @@ def test_repo_root_stays_strictly_tidy():
         else:
             if entry.name not in ALLOWED_ROOT_FILES:
                 unexpected.append(f"file:{entry.name}")
-    assert unexpected == [], f"Unexpected root entries (see docs/STRUCTURE-POLICY.md): {unexpected}"
+    assert unexpected == [], f"Unexpected root entries (see 04. Documentation/STRUCTURE-POLICY.md): {unexpected}"
+
+
+def test_project_status_manifest_is_valid():
+    status = json.loads((REPO_ROOT / "project-status.json").read_text(encoding="utf-8"))
+    assert status["stage"] in {"00", "01", "02", "03", "04", "05"}
+    assert status["kind"] in {"template", "project"}
+    assert isinstance(status["name"], str) and status["name"].strip()
+    assert isinstance(status["focus"], str) and status["focus"].strip()
 
 
 def test_agents_and_github_skills_are_byte_identical():

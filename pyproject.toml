@@ -2,7 +2,7 @@
 
 [project]
 name = "legendarylionman-webapp-boilerplate"
-version = "1.0.0"
+version = "1.0.1"
 description = "Reusable, harness-agnostic Python + zero-build Mobile/Tablet/Desktop web app & optional MiniMax mmx 1.0.31+ multimodal studio boilerplate."
 readme = "README.md"
 requires-python = ">=3.11"

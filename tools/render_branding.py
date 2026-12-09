@@ -1,4 +1,4 @@
-"""tools/render_branding.py — Generate signature 1120x360 @ 2x docs/header-banner.png.
+"""tools/render_branding.py — Generate signature 1120x360 @ 2x 04. Documentation/header-banner.png.
 
 Renders a crisp, deterministic dark-midnight & glowing-gold hero banner matching
 the Casio / Sonic Sounds / Pocket Fables visual identity, configurable via
@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = ROOT / "tools" / "branding.json"
-DEFAULT_OUT_PATH = ROOT / "docs" / "header-banner.png"
+DEFAULT_OUT_PATH = ROOT / "04. Documentation" / "header-banner.png"
 
 
 def load_branding_config(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
@@ -438,7 +438,7 @@ def render_banner(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Render 1120x360 @ 2x docs/header-banner.png")
+    parser = argparse.ArgumentParser(description="Render 1120x360 @ 2x 04. Documentation/header-banner.png")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     parser.add_argument("--eyebrow", default=None)

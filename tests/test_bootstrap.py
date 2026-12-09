@@ -68,6 +68,19 @@ def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
     assert branding["title_gold"] == "STUDIO"
     assert branding["version"] == "0.1.0"
 
+    status = json.loads((sandbox / "project-status.json").read_text(encoding="utf-8"))
+    assert status["name"] == "Aura Studio"
+    assert status["slug"] == "aura-studio"
+    assert status["kind"] == "project"
+    assert status["stage"] == "00"
+
+    bug_report = (sandbox / "03. Testing" / "BUG_REPORT.md").read_text(encoding="utf-8")
+    assert "<!-- project-bug-log -->" in bug_report
+    assert "*(No open findings.)*" in bug_report
+
+    testing_doc = (sandbox / "03. Testing" / "TESTING.md").read_text(encoding="utf-8")
+    assert "Bootstrapped `aura-studio` v0.1.0" in testing_doc
+
     assert security_audit.scan_repo(sandbox) == []
 
 

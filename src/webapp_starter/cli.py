@@ -1,6 +1,7 @@
 """Command-line interface for WebApp Starter.
 
 Commands:
+  - status  : Read or update project-status.json (00-05 lifecycle stage & focus)
   - doctor  : Verify Python, portable paths, site/ health, and optional MiniMax mmx 1.0.31+
   - models  : Print pinned MiniMax M4 / H3 / Speech 2.8 HD / ASR 1.0 / VLM / Music 3.0 matrix
   - build   : Bundle site/ into a single autonomous offline HTML file in dist/
@@ -18,7 +19,9 @@ from pathlib import Path
 from . import APP_NAME, APP_SLUG, __version__
 from .bundler import build_standalone_html
 from .mmx import LATEST_MODELS, mmx_doctor
-from .paths import DIST_DIR, REPO_ROOT, SITE_DIR
+from .paths import DIST_DIR, DOCS_DIR, LIFECYCLE_DIRS, PROJECT_STATUS_PATH, REPO_ROOT, SITE_DIR
+
+VALID_STAGES = ("00", "01", "02", "03", "04", "05")
 
 
 class _LocalStaticHandler(http.server.SimpleHTTPRequestHandler):
@@ -38,6 +41,49 @@ class _LocalStaticHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def _load_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict[str, str] | None:
+    if not status_path.is_file():
+        return None
+    try:
+        data = json.loads(status_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    status_path = Path(args.file) if getattr(args, "file", None) else PROJECT_STATUS_PATH
+    data = _load_project_status(status_path) or {
+        "name": APP_NAME,
+        "slug": APP_SLUG,
+        "kind": "project",
+        "stage": "00",
+        "focus": "",
+    }
+    changed = False
+    if getattr(args, "stage", None) is not None:
+        if args.stage not in VALID_STAGES:
+            print(f"ERROR: Invalid stage {args.stage!r}. Expected one of {', '.join(VALID_STAGES)}.", file=sys.stderr)
+            return 1
+        data["stage"] = args.stage
+        changed = True
+    if getattr(args, "focus", None) is not None:
+        data["focus"] = args.focus.strip()
+        changed = True
+    if changed:
+        status_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    stage = str(data.get("stage", "00"))
+    stage_dir = LIFECYCLE_DIRS.get(stage)
+    payload = {
+        **data,
+        "stage_dir": str(stage_dir) if stage_dir else None,
+        "status_file": str(status_path),
+    }
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    return 0
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     site_ok = (SITE_DIR / "index.html").is_file()
     mmx_info = mmx_doctor()
@@ -49,8 +95,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         "paths": {
             "repo_root": str(REPO_ROOT),
             "site_dir": str(SITE_DIR),
+            "docs_dir": str(DOCS_DIR),
             "dist_dir": str(DIST_DIR),
         },
+        "project_status": _load_project_status(),
         "site_ready": site_ok,
         "mmx": mmx_info,
     }
@@ -102,6 +150,12 @@ def build_parser() -> argparse.ArgumentParser:
         description=f"{APP_NAME} — Cross-device web app & optional MiniMax mmx 1.0.31+ CLI",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_st = sub.add_parser("status", help="Show or update project-status.json (00-05 lifecycle stage & focus)")
+    p_st.add_argument("--stage", choices=VALID_STAGES, default=None, help="Set lifecycle stage (00..05)")
+    p_st.add_argument("--focus", default=None, help="Update current focus summary")
+    p_st.add_argument("--file", default=None, help="Override path to project-status.json")
+    p_st.set_defaults(func=cmd_status)
 
     p_doc = sub.add_parser("doctor", help="Inspect Python, site/, paths, and optional MiniMax mmx status")
     p_doc.add_argument(

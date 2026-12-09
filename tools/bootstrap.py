@@ -3,7 +3,7 @@
 Renames the Python package (``src/webapp_starter`` -> ``src/<pkg>``), updates
 project metadata, environment variable prefixes, site title, branding config,
 tests, docs, and agent skills cleanly. Supports ``--without-mmx`` for non-AI
-web apps and ``--render-banner`` to regenerate ``docs/header-banner.png``.
+web apps and ``--render-banner`` to regenerate ``04. Documentation/header-banner.png``.
 """
 from __future__ import annotations
 
@@ -156,6 +156,66 @@ def bootstrap_repo(
         if "tools/branding.json" not in touched_files:
             touched_files.append("tools/branding.json")
 
+    # Reset project-status.json to stage 00 for the newly instantiated project
+    status_path = root / "project-status.json"
+    if status_path.is_file():
+        fresh_status = {
+            "name": name.strip(),
+            "slug": clean_slug,
+            "kind": "project",
+            "stage": "00",
+            "focus": "Replace 00. Requirements/REQUIREMENTS.md with the product brief, target users, and acceptance criteria.",
+        }
+        if not dry_run:
+            status_path.write_text(json.dumps(fresh_status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if "project-status.json" not in touched_files:
+            touched_files.append("project-status.json")
+
+    # Reset 03. Testing/BUG_REPORT.md below <!-- project-bug-log --> so new projects start with a clean log
+    bug_report_path = root / "03. Testing" / "BUG_REPORT.md"
+    bug_marker = "<!-- project-bug-log -->"
+    if bug_report_path.is_file():
+        bug_text = bug_report_path.read_text(encoding="utf-8")
+        if bug_marker in bug_text:
+            prefix = bug_text.split(bug_marker, 1)[0].rstrip()
+            fresh_bug_report = (
+                f"{prefix}\n\n"
+                f"{bug_marker}\n\n"
+                f"## Active findings\n\n"
+                f"| ID | Title | Severity | Status | Next action |\n"
+                f"| :--- | :--- | :--- | :--- | :--- |\n"
+                f"| *(none)* | — | — | — | — |\n\n"
+                f"## Finding details\n\n"
+                f"*(No open findings.)*\n\n"
+                f"## Debug sessions\n\n"
+                f"*(No debug sessions logged yet.)*\n"
+            )
+            if not dry_run:
+                bug_report_path.write_text(fresh_bug_report, encoding="utf-8")
+            if "03. Testing/BUG_REPORT.md" not in touched_files:
+                touched_files.append("03. Testing/BUG_REPORT.md")
+
+    # Reset 03. Testing/TESTING.md project evidence log below <!-- project-evidence-log -->
+    testing_path = root / "03. Testing" / "TESTING.md"
+    ev_marker = "<!-- project-evidence-log -->"
+    if testing_path.is_file():
+        testing_text = testing_path.read_text(encoding="utf-8")
+        if ev_marker in testing_text:
+            today = date.today().isoformat()
+            prefix = testing_text.split(ev_marker, 1)[0].rstrip()
+            fresh_testing = (
+                f"{prefix}\n\n"
+                f"{ev_marker}\n\n"
+                f"## Project evidence\n\n"
+                f"| Date | Scope | Result |\n"
+                f"| :--- | :--- | :--- |\n"
+                f"| {today} | Bootstrapped `{clean_slug}` v{version} | Pending initial verification run (`pytest`, `qa_capture.py`, `security_audit.py`). |\n"
+            )
+            if not dry_run:
+                testing_path.write_text(fresh_testing, encoding="utf-8")
+            if "03. Testing/TESTING.md" not in touched_files:
+                touched_files.append("03. Testing/TESTING.md")
+
     # Reset CHANGELOG.md for the newly instantiated project
     changelog_path = root / "CHANGELOG.md"
     if changelog_path.is_file() and not keep_changelog:
@@ -201,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--without-mmx", action="store_true", help="Disable optional MiniMax AI panels in site/index.html")
     parser.add_argument("--keep-changelog", action="store_true", help="Preserve existing CHANGELOG.md entries")
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files")
-    parser.add_argument("--render-banner", action="store_true", help="Regenerate docs/header-banner.png after bootstrapping")
+    parser.add_argument("--render-banner", action="store_true", help="Regenerate 04. Documentation/header-banner.png after bootstrapping")
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
 

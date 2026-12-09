@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/header-banner.png" alt="WebApp Boilerplate — Cross-Device Web App & Optional Multimodal AI Studio Template" width="100%">
+  <img src="04.%20Documentation/header-banner.png" alt="WebApp Boilerplate — Cross-Device Web App & Optional Multimodal AI Studio Template" width="100%">
 </p>
 
 <h1 align="center">WebApp Boilerplate</h1>
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-f0c53c?style=for-the-badge" alt="Release v1.0.0"></a>
+  <a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/release-v1.0.1-f0c53c?style=for-the-badge" alt="Release v1.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-2563eb?style=for-the-badge" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/MiniMax-Optional%20M4%20%2B%20H3-f472b6?style=for-the-badge" alt="Optional MiniMax M4 + H3">
@@ -63,6 +63,9 @@ pip install -e ".[dev]"
 ### 2. Develop, Bundle & Verify Locally
 
 ```powershell
+# Inspect current 00-05 project lifecycle stage & focus
+python -m webapp_starter.cli status
+
 # Check environment, portable paths, site/ health & optional MiniMax mmx 1.0.31+
 python -m webapp_starter.cli doctor
 
@@ -99,13 +102,14 @@ Updates `~/.gemini/GEMINI.md` (Antigravity / Gemini), `~/.claude/CLAUDE.md` (Cla
 <details>
 <summary><strong>1. Architecture, Harness-Agnostic Governance &amp; Agent Skills</strong></summary>
 
-See [`AGENTS.md`](AGENTS.md), [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md), [`docs/TECHNICAL.md`](docs/TECHNICAL.md), and [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) for full invariants and workflows.
+See [`AGENTS.md`](AGENTS.md), [`project-status.json`](project-status.json), [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md), [`04. Documentation/TECHNICAL.md`](04.%20Documentation/TECHNICAL.md), and [`04. Documentation/USER_MANUAL.md`](04.%20Documentation/USER_MANUAL.md) for full invariants and workflows.
 
 | Layer | Files | Purpose |
 | :--- | :--- | :--- |
+| **Lifecycle Stages (`00`–`05`)** | [`project-status.json`](project-status.json), [`00. Requirements/`](00.%20Requirements/REQUIREMENTS.md), [`01. Planning/`](01.%20Planning/PLAN.md), [`02. Implementation/`](02.%20Implementation/README.md), [`03. Testing/`](03.%20Testing/TESTING.md), [`04. Documentation/`](04.%20Documentation/TECHNICAL.md), [`05. Go-Live/`](05.%20Go-Live/RELEASE.md) | End-to-end project stages: requirements, plans/ideas, module map, testing &amp; bug log, docs, and go-live release checklist |
 | **Multi-Harness Guides** | [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), [`.github/copilot-instructions.md`](.github/copilot-instructions.md) | Single canonical rulebook (`AGENTS.md`) + thin pointers for Claude, Gemini, Copilot, Codex, OpenCode, Kilo Code &amp; Hermes |
-| **Structure &amp; Global Rules** | [`docs/STRUCTURE-POLICY.md`](docs/STRUCTURE-POLICY.md), [`docs/HARNESS-RULES.md`](docs/HARNESS-RULES.md) | Multi-agent root-tidiness rules (`AP1–AP6`) &amp; global harness standards source |
-| **Python Core** | [`src/webapp_starter/paths.py`](src/webapp_starter/paths.py), [`bundler.py`](src/webapp_starter/bundler.py), [`cli.py`](src/webapp_starter/cli.py) | Portable path discovery, zero-CDN offline HTML bundler, `doctor`/`models`/`build`/`serve` CLI |
+| **Structure &amp; Global Rules** | [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md), [`04. Documentation/HARNESS-RULES.md`](04.%20Documentation/HARNESS-RULES.md), [`04. Documentation/SKILLS.md`](04.%20Documentation/SKILLS.md) | Multi-agent root-tidiness rules (`AP1–AP6`), skill routing &amp; global harness standards source |
+| **Python Core** | [`src/webapp_starter/paths.py`](src/webapp_starter/paths.py), [`bundler.py`](src/webapp_starter/bundler.py), [`cli.py`](src/webapp_starter/cli.py) | Portable path discovery, zero-CDN offline HTML bundler, `status`/`doctor`/`models`/`build`/`serve` CLI |
 | **Optional Multimodal AI** | [`src/webapp_starter/mmx.py`](src/webapp_starter/mmx.py) | Optional MiniMax `mmx 1.0.31+` client (`M4`, `H3-Image`, `H3`, `speech-2.8-hd`, `asr-1.0`, `VLM`, `music-3.0`) |
 | **Zero-Build Web App** | [`site/index.html`](site/index.html), [`styles.css`](site/styles.css), [`app.js`](site/app.js) | Mobile, Tablet &amp; Desktop 3-pane studio, 3 zero-FOUC themes, shortcuts, Chrome Reading Mode |
 | **Automation &amp; QA** | [`tools/bootstrap.py`](tools/bootstrap.py), [`render_branding.py`](tools/render_branding.py), [`qa_capture.py`](tools/qa_capture.py), [`security_audit.py`](tools/security_audit.py), [`install_harness_rules.py`](tools/install_harness_rules.py) | One-command project init, `1120×360 @ 2x` hero banner, 6-shot Playwright QA, secret/path scan &amp; global harness sync |
@@ -143,7 +147,7 @@ MiniMax is **strictly optional**: core apps run, test, bundle, and pass CI with 
 
 This project follows [Semantic Versioning](https://semver.org/) (`vMAJOR.MINOR.PATCH`) via Git tags and [GitHub Releases](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases).
 
-- Current release: **[`v1.0.0`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.0.0)** — see [`CHANGELOG.md`](CHANGELOG.md) for complete release notes.
+- Current release: **[`v1.0.1`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.0.1)** — see [`CHANGELOG.md`](CHANGELOG.md) for complete release notes.
 
 ## License
 

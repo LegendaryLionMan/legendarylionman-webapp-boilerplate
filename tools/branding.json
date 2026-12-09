@@ -8,9 +8,9 @@
     { "label": "Mobile · Tablet · Desktop", "tone": "sky" },
     { "label": "Optional MiniMax M4 + H3", "tone": "pink" },
     { "label": "Autonomous Offline HTML", "tone": "mint" },
-    { "label": "v1.0.0 · MIT", "tone": "gold" }
+    { "label": "v1.0.1 · MIT", "tone": "gold" }
   ],
-  "version": "1.0.0",
+  "version": "1.0.1",
   "device_badge": "3-PANE STUDIO · 127.0.0.1",
   "status_right": "0 CDNS · 0 OVERFLOW"
 }

@@ -4,6 +4,24 @@ All notable changes to **WebApp Starter** (`legendarylionman-webapp-boilerplate`
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v1.0.1] - 2026-12-09
+
+### Added
+- **Hybrid `00`–`05` Project Lifecycle Structure**:
+  - `project-status.json` manifest tracking active stage (`00`–`05`) and focus for multi-agent handoffs.
+  - `00. Requirements/REQUIREMENTS.md` (product brief and stable requirement IDs `APP-001`..`MOD-001`).
+  - `01. Planning/PLAN.md` and `IDEAS.md` (milestones, architecture decisions, stage handoffs, and experiments).
+  - `02. Implementation/README.md` and `MODULES.md` (implementation map to space-free `src/`, `site/`, `tools/` plus optional MiniMax `mmx 1.0.31+` boundaries).
+  - `03. Testing/TESTING.md` and `BUG_REPORT.md` (requirement-to-check matrix, verification evidence log, and reusable debug-session tracker).
+  - `04. Documentation/SKILLS.md` (agent skill inventory) alongside migrated `TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, and `header-banner.png`.
+  - `05. Go-Live/RELEASE.md` (SemVer release, verification, and GitHub publishing checklist).
+- **CLI `status` Command**: Added `python -m webapp_starter.cli status [--stage 00..05] [--focus "..."]` and surfaced `project_status` + `docs_dir` inside `cli doctor`.
+- **Bootstrap Lifecycle Reset**: `tools/bootstrap.py` now resets `project-status.json` to stage `"00"` (`kind: "project"`), clears `03. Testing/BUG_REPORT.md` below `<!-- project-bug-log -->`, and resets `03. Testing/TESTING.md` below `<!-- project-evidence-log -->` for newly initialized apps.
+
+### Changed
+- Consolidated `docs/` into `04. Documentation/` as the single canonical documentation directory while preserving standard space-free Python/web roots (`src/`, `site/`, `tests/`, `tools/`).
+- Upgraded GitHub Actions CI in `.github/workflows/ci.yml` to `actions/checkout@v7` and `actions/setup-python@v7` (eliminating Node.js 20 deprecation warnings).
+
 ## [v1.0.0] - 2026-12-09
 
 ### Added

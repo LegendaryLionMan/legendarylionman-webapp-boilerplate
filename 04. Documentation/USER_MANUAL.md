@@ -29,7 +29,7 @@ pip install -e ".[dev]"
 # Preview changes safely first
 python tools/bootstrap.py --name "Aura Studio" --slug aura-studio --description "My cross-device studio" --dry-run
 
-# Apply rename, update branding.json, reset CHANGELOG.md & render new docs/header-banner.png
+# Apply rename, reset project-status.json (stage 00), BUG_REPORT.md & CHANGELOG.md, and render 04. Documentation/header-banner.png
 python tools/bootstrap.py --name "Aura Studio" --slug aura-studio --description "My cross-device studio" --render-banner
 
 # Re-install editable package under the new package name
@@ -48,6 +48,10 @@ This sets `data-mmx-enabled="false"` in `site/index.html` so the optional MiniMa
 ## 3. Running, Bundling & Customizing Branding
 
 ```powershell
+# Inspect or update active 00-05 lifecycle stage & focus
+python -m webapp_starter.cli status
+python -m webapp_starter.cli status --stage 02 --focus "Build primary workspace view"
+
 # Verify Python, paths, site/, and optional MiniMax mmx 1.0.31+
 python -m webapp_starter.cli doctor
 
@@ -57,7 +61,7 @@ python -m webapp_starter.cli serve --port 8765
 # Build a 100% standalone offline HTML bundle in dist/
 python -m webapp_starter.cli build
 
-# Re-render docs/header-banner.png after editing tools/branding.json
+# Re-render 04. Documentation/header-banner.png after editing tools/branding.json
 python tools/render_branding.py
 ```
 
@@ -78,7 +82,7 @@ python tools/render_branding.py
 ## 5. Working Across Multiple AI Harnesses & Cloud Sessions
 
 This repository works cleanly with **Antigravity / Gemini**, **Claude Code**, **OpenAI Codex**, **VS Code GitHub Copilot**, **Kilo Code**, **OpenCode**, **Hermes**, and **MiniMax**:
-- Every harness automatically discovers its entry guide (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`) and points to the single canonical rulebook (`AGENTS.md` + `docs/STRUCTURE-POLICY.md`).
+- Every harness automatically discovers its entry guide (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`) and points to the single canonical rulebook (`AGENTS.md` + `04. Documentation/STRUCTURE-POLICY.md`), plus `project-status.json` for `00`–`05` lifecycle handoffs.
 - Reusable skills live identically in `.agents/skills/` and `.github/skills/` and are parity-checked by `pytest`.
 - To apply your global engineering rules at the **harness level** on any PC or cloud workstation:
   ```powershell

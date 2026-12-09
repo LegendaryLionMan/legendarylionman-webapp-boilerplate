@@ -1,6 +1,6 @@
 """tools/install_harness_rules.py — Non-destructive global harness rules installer.
 
-Applies canonical engineering standards from ``docs/HARNESS-RULES.md`` into user-level
+Applies canonical engineering standards from ``04. Documentation/HARNESS-RULES.md`` into user-level
 configuration files for Antigravity/Gemini, Claude Code, Codex, OpenCode, and Kilo Code
 (plus optional Hermes opt-in via ``--include-hermes``) using delimited marker blocks so
 existing user instructions are never overwritten.
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_RULES_SOURCE = REPO_ROOT / "docs" / "HARNESS-RULES.md"
+DEFAULT_RULES_SOURCE = REPO_ROOT / "04. Documentation" / "HARNESS-RULES.md"
 
 START_MARKER = "<!-- legendarylionman-standards:start -->"
 END_MARKER = "<!-- legendarylionman-standards:end -->"

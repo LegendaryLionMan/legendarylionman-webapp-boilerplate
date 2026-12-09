@@ -11,8 +11,32 @@ from webapp_starter import bundler, cli, mmx, paths
 def test_portable_paths_resolve_to_repo_root():
     assert (paths.REPO_ROOT / "pyproject.toml").is_file()
     assert (paths.SITE_DIR / "index.html").is_file()
+    assert (paths.DOCS_DIR / "STRUCTURE-POLICY.md").is_file()
+    assert paths.PROJECT_STATUS_PATH.is_file()
+    assert set(paths.LIFECYCLE_DIRS.keys()) == {"00", "01", "02", "03", "04", "05"}
     tmp = paths.default_temp_dir("webapp-starter-test")
     assert tmp.is_dir()
+
+
+def test_cli_status_reads_and_updates_manifest(tmp_path: Path, capsys):
+    manifest = tmp_path / "project-status.json"
+    manifest.write_text(
+        json.dumps({"name": "Demo", "slug": "demo", "kind": "project", "stage": "00", "focus": "Init"}),
+        encoding="utf-8",
+    )
+    rc_read = cli.main(["status", "--file", str(manifest)])
+    assert rc_read == 0
+    out_read = json.loads(capsys.readouterr().out)
+    assert out_read["stage"] == "00"
+
+    rc_upd = cli.main(["status", "--file", str(manifest), "--stage", "02", "--focus", "Build UI"])
+    assert rc_upd == 0
+    out_upd = json.loads(capsys.readouterr().out)
+    assert out_upd["stage"] == "02"
+    assert out_upd["focus"] == "Build UI"
+    persisted = json.loads(manifest.read_text(encoding="utf-8"))
+    assert persisted["stage"] == "02"
+    assert persisted["focus"] == "Build UI"
 
 
 def test_cli_doctor_succeeds_even_when_optional_mmx_is_absent(monkeypatch: pytest.MonkeyPatch, capsys):

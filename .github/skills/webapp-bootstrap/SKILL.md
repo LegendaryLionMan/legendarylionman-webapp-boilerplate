@@ -19,7 +19,7 @@ pip install -e ".[dev]"
 # Preview all planned renames without modifying files
 python tools/bootstrap.py --name "My Studio" --slug my-studio --description "Cross-device web studio" --dry-run
 
-# Apply renames, update tools/branding.json, reset CHANGELOG.md & render docs/header-banner.png
+# Apply renames, reset project-status.json (stage 00), BUG_REPORT.md & CHANGELOG.md, and render 04. Documentation/header-banner.png
 python tools/bootstrap.py --name "My Studio" --slug my-studio --description "Cross-device web studio" --render-banner
 ```
 
@@ -37,7 +37,7 @@ Edit `tools/branding.json` (eyebrow, `title_white`, `title_gold`, `subtitle`, `d
 python tools/render_branding.py
 ```
 
-Visually inspect `docs/header-banner.png` at 1:1 scale to confirm balanced typography, crisp contrast, and zero clipped text.
+Visually inspect `04. Documentation/header-banner.png` at 1:1 scale to confirm balanced typography, crisp contrast, and zero clipped text.
 
 ## 3. Optional: Sync Global Harness Rules
 
@@ -51,6 +51,7 @@ python tools/install_harness_rules.py --check
 ## 4. Verify the New Project
 
 ```powershell
+python -m <pkg>.cli status
 python -m <pkg>.cli doctor
 python -m <pkg>.cli build
 python -m pytest tests/ -q

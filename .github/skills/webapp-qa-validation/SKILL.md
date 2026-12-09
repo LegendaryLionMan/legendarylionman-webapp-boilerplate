@@ -14,6 +14,7 @@ Execute this full verification loop before committing, handing off to another ag
 ## 1. Automated Verification Suite
 
 ```powershell
+python -m webapp_starter.cli status
 python -m webapp_starter.cli doctor
 python -m webapp_starter.cli build
 python -m pytest tests/ -q
@@ -28,7 +29,7 @@ All commands MUST exit `0`:
 
 ## 2. Multi-Viewport Visual Inspection (Mandatory)
 
-After generating or modifying `docs/header-banner.png` or `qa_screenshots/*.png`, inspect every PNG visually at 1:1 scale for:
+After generating or modifying `04. Documentation/header-banner.png` or `qa_screenshots/*.png`, inspect every PNG visually at 1:1 scale for:
 - Text clipping, truncation, or overlapping pills/buttons
 - Crisp contrast in both dark (`midnight-gold`, `tokyo-night`) and light (`daylight-slate`) themes
 - Clean mobile bottom dock alignment (`390×844`), tablet portrait/landscape balance (`768×1024`, `1024×768`), and desktop 3-pane proportions (`1440×900`, `1280×800`)
