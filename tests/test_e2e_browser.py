@@ -8,7 +8,8 @@ import threading
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
+
+sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 
 from webapp_starter.bundler import build_standalone_html
 from webapp_starter.paths import DIST_DIR, SITE_DIR
