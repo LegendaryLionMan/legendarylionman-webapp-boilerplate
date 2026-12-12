@@ -802,9 +802,19 @@ def upgrade_apply(
         current = read_lineage(state) or {}
         if pending_paths:
             # Managed files only: the merge files of this release are still owed, so the
-            # recorded version stays where it was and the remaining work is written down.
+            # recorded version stays at the baseline and the remaining work is written down.
+            baseline = dict(current)
+            if from_version:
+                # --from replaces an overstated lineage: record the chosen baseline, so the
+                # later plain full apply plans the owed merge files from there.
+                from_ref = f"{TAG_NAMESPACE}/v{plan['from_version']}"
+                baseline.update({
+                    "version": plan["from_version"],
+                    "revision": _git(root, "rev-parse", f"{from_ref}^{{commit}}").stdout.strip() or None,
+                    "verified": True,
+                })
             write_lineage(state, {
-                **current,
+                **baseline,
                 "pending": {"version": target, "revision": target_rev, "paths": pending_paths},
             })
         else:
@@ -1046,7 +1056,8 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
         elif lineage and lineage.get("pending"):
             status = "partial"
         releases = _gh_quiet(["release", "list", "--repo", repo, "--limit", "1", "--json", "tagName"], [])
-        ci = ci_health(_ci_runs(repo, branch), entry.get("ci_workflow", "CI"), _ci_commits(repo, branch))
+        commits = _ci_commits(repo, branch)  # fetched once: the runs are read for exactly these commits
+        ci = ci_health(_ci_runs(repo, commits), entry.get("ci_workflow", "CI"), commits)
         prs = _gh_quiet(["pr", "list", "--repo", repo, "--state", "open", "--json", "number"], [])
         rows.append({
             "name": repo.split("/", 1)[1],
@@ -1105,9 +1116,9 @@ def _ci_commits(repo: str, branch: str) -> list[str]:
     return [head, *[pr["head"]["sha"] for pr in pulls if pr.get("merged_at") and (pr.get("head") or {}).get("sha")]]
 
 
-def _ci_runs(repo: str, branch: str) -> list[dict[str, Any]]:
+def _ci_runs(repo: str, commits: list[str]) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
-    for sha in _ci_commits(repo, branch):
+    for sha in commits:
         runs += _gh_quiet(
             ["run", "list", "--repo", repo, "--commit", sha, "--limit", "30",
              "--json", "workflowName,conclusion,status,headSha,event"], [],
