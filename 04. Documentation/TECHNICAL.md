@@ -21,13 +21,13 @@ flowchart LR
 ## 2. Python Core Modules (`src/webapp_starter/`)
 
 - **`paths.py`**: Walks upward from `Path(__file__).resolve()` until `pyproject.toml` is found (`_find_project_root()`), resolving `REPO_ROOT`, `SITE_DIR`, `DIST_DIR`, `DOCS_DIR` (`04. Documentation/`), `LIFECYCLE_DIRS` (`00`–`05`), `PROJECT_STATUS_PATH` (`project-status.json`), `TOOLS_DIR`, and `QA_SCREENSHOTS_DIR` with `WEBAPP_STARTER_*` env overrides and `default_temp_dir()` via `tempfile.gettempdir()`.
-- **`bundler.py`**: Compiles `site/index.html` into a single offline-capable HTML file in `dist/` by inlining local `<link rel="stylesheet">`, `<script src="...">`, and `<img>` assets as data URIs, then asserting zero external `http(s)://` stylesheet/script/font references (`strict_offline=True`).
+- **`bundler.py`**: Compiles `site/index.html` into a single offline-capable HTML file in `dist/` by inlining local `<link rel="stylesheet">`, `<script src="...">`, and `<img>` assets as data URIs, then asserting zero external `http(s)://` stylesheet/script/font references (`strict_offline=True`). It first strips the `PWA-BEGIN`/`PWA-END` blocks (manifest, icons, service worker registration) that a single local file cannot use.
 - **`cli.py`**:
   - `status [--stage 00..05] [--focus "..."]`: Reads or updates `project-status.json` for `00`–`05` stage tracking and agent handoffs.
-  - `doctor [--require-mmx]`: Validates Python runtime, portable paths, `project-status.json`, `site/index.html`, and optional `mmx` status. Returns `0` when `site/` is healthy even if `mmx` is absent, unless `--require-mmx` is supplied.
+  - `doctor [--require-mmx]`: Validates Python runtime, portable paths, `project-status.json`, `site/index.html`, PWA files (`pwa_ready`), and optional `mmx` status. Returns `0` when `site/` is healthy even if `mmx` is absent, unless `--require-mmx` is supplied.
   - `models`: Prints pinned MiniMax model IDs as JSON.
   - `build [--site-dir] [--out]`: Generates the standalone offline HTML bundle.
-  - `serve [--port 8765] [--dir site]`: Starts a local `ThreadingHTTPServer` bound strictly to `127.0.0.1` with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+  - `serve [--port 8765] [--dir site]`: Starts a local `ThreadingHTTPServer` bound strictly to `127.0.0.1` with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `.webmanifest` served as `application/manifest+json`.
 - **`mmx.py` *(Optional)***:
   - Pinned models (`LATEST_MODELS`): `MiniMax-M4` (`MiniMax-M3.1-Flash` fast), `MiniMax-H3-Image` (`image-01` fallback), `MiniMax-H3` (`MiniMax-Hailuo-2.3` legacy), `speech-2.8-hd` (`speech-2.8-turbo`), `asr-1.0`, `MiniMax-VLM`, and `music-3.0` (`validate_music_model()` blocks `music-2.6` and older).
   - Cross-platform binary resolution (`resolve_mmx_cmd()`), `rc=6` transport retry (`_run_with_retry()`), Windows CLI safeguards (never `--quiet` + `--output json` on `text chat`; `%TEMP%` `--messages-file`; `--aspect-ratio` & `--out`; direct `t2a_v2` HTTPS helper `speech_synthesize_direct()` avoiding Windows audio truncation), ms quota normalization (`parse_quota_payload()`), and masked key previews (`_mask_key()`).
@@ -43,6 +43,7 @@ flowchart LR
   - `1024–1199px` (**Tablet Landscape / Small Desktop**): Collapsible `240px` left rail (`[`), 2-column workspace cards, drawer inspector.
   - `>= 1200px` (**Wide Desktop 3-Pane**): Left rail (`240px`) + fluid workspace canvas + sticky docked right inspector (`296px`).
 - **Theming & A11y**: 3 curated `:root[data-theme="..."]` themes (`midnight-gold`, `daylight-slate`, `tokyo-night`) with zero-FOUC inline boot, dynamic `<meta name="theme-color">`, `color-scheme`, `supported-color-schemes`, `prefers-reduced-motion`, `prefers-contrast: more`, skip link, ARIA landmarks/states, keyboard shortcuts (`1`/`2`/`3`, `T`, `[`, `?`, `Esc`), and `@media print`.
+- **Installable PWA**: `manifest.webmanifest` (`display: standalone`, relative `start_url`/`scope` so sub-path hosting works), `sw.js` (precached shell, cache-first images, network-first with cache fallback), and `icons/` (`192`/`512` `purpose: any`, `512` `purpose: maskable`, `apple-touch-icon.png`, rendered by `tools/render_icons.py`). All PWA references in `index.html` live inside `PWA-BEGIN`/`PWA-END` blocks so `bundler.py` can drop them.
 - **Optional MiniMax Gate**: `html[data-mmx-enabled="false"]` hides `.mmx-feature` UI blocks cleanly when instantiated with `python tools/bootstrap.py --without-mmx`.
 
 ---
@@ -53,6 +54,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Unit & Hygiene Tests** | `python -m pytest tests/ -q -m "not browser"` | `mmx.py` flags/models, `bundler.py`, `cli.py`, `bootstrap.py`, `install_harness_rules.py`, repo-root tidiness allowlist, UTF-8/NUL-byte check, version parity, `.agents/skills/` ↔ `.github/skills/` byte parity |
 | **Playwright E2E Suite** | `python -m pytest tests/ -q -m browser` | Live `site/` + standalone `dist/` bundle across `360×800`, `390×844`, `768×1024`, `1024×768`, `1280×800`, `1440×900` (0 console errors, 0px overflow, `>= 44px` tap targets, zero external network requests in bundle) |
+| **PWA Installability** | `python -m pytest tests/test_e2e_browser.py -q -m browser` | Manifest link, service worker activation, precached shell, and offline reload of `site/` |
 | **Deterministic QA Shots** | `python tools/qa_capture.py` | Regenerates all 6 screenshots in `qa_screenshots/` with layout hygiene assertions |
 | **Secret & Path Audit** | `python tools/security_audit.py` | 0 API keys, private keys, credentialed URIs, or hardcoded user profile paths |
 | **GitHub Actions CI** | `.github/workflows/ci.yml` | Runs unit/hygiene tests, `cli doctor`, `cli build`, and `security_audit.py` on every push and PR to `main` |

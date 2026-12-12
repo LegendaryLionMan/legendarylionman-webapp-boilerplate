@@ -6,13 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Installable Web App (PWA)**: `site/manifest.webmanifest`, `site/sw.js` (precached shell, cache-first images, network-first with cache fallback) and `site/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) make a deployed copy installable as an app from Chrome/Edge on Android, iOS and desktop, and keep the shell usable offline.
+- **`tools/render_icons.py`**: Renders the icons from the brand mark of `site/index.html` (`python tools/render_icons.py [--accent "#f0c53c"]`).
+- **PWA verification**: `tests/test_cli_and_bundler.py` checks manifest, icons and service-worker consistency plus the stripped bundle; `tests/test_e2e_browser.py` adds a live installability and offline-reload check.
+- `cli doctor` reports `pwa_ready`; `cli serve` serves `.webmanifest` as `application/manifest+json`.
+- `tests/test_project_hygiene.py::test_header_banner_corners_are_transparent` (skips when Pillow isn't installed).
+
+### Changed
+- `bundler.py` removes the `<!-- PWA-BEGIN -->` … `<!-- PWA-END -->` blocks of `site/index.html`, so the standalone offline HTML stays a pure single file.
+- `tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest` for newly instantiated projects.
+- The Playwright E2E suite now serves `site/` through the `cli serve` handler.
+
 ### Fixed
 - `tools/render_branding.py` painted the page dark behind the rounded banner card and saved an opaque PNG, so `header-banner.png` showed black wedges outside its corners on GitHub's light theme. The page background is now transparent and the screenshot uses `omit_background=True`; the banner was re-rendered.
 
-### Added
-- `tests/test_project_hygiene.py::test_header_banner_corners_are_transparent` (skips when Pillow isn't installed).
-
 ### Upgrade notes for derived projects
+- Copy `site/manifest.webmanifest`, `site/sw.js` and `site/icons/` (or run `python tools/render_icons.py`), add the two `PWA-BEGIN`/`PWA-END` blocks to `site/index.html`, strip them in your bundler, and map `.webmanifest` to `application/manifest+json` in your dev server. Installing as an app requires HTTPS or `localhost`.
 - Apply the same two-line change to your `tools/render_branding.py` (`background: transparent` on `html, body` and `omit_background=True` on `page.screenshot`), then re-run `python tools/render_branding.py`.
 
 ## [v1.0.1] - 2026-12-09

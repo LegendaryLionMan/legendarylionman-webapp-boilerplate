@@ -7,8 +7,8 @@ This stage folder documents how the production code is organized while keeping P
 | Path | Role | Key Entry Points |
 | :--- | :--- | :--- |
 | [`src/webapp_starter/`](../src/webapp_starter/) | Production Python package | [`paths.py`](../src/webapp_starter/paths.py), [`bundler.py`](../src/webapp_starter/bundler.py), [`cli.py`](../src/webapp_starter/cli.py), optional [`mmx.py`](../src/webapp_starter/mmx.py) |
-| [`site/`](../site/) | Zero-build cross-device frontend | [`index.html`](../site/index.html), [`styles.css`](../site/styles.css), [`app.js`](../site/app.js) |
-| [`tools/`](../tools/) | Repo automation, branding & verification | [`bootstrap.py`](../tools/bootstrap.py), [`render_branding.py`](../tools/render_branding.py), [`qa_capture.py`](../tools/qa_capture.py), [`security_audit.py`](../tools/security_audit.py), [`install_harness_rules.py`](../tools/install_harness_rules.py) |
+| [`site/`](../site/) | Zero-build cross-device frontend | [`index.html`](../site/index.html), [`styles.css`](../site/styles.css), [`app.js`](../site/app.js), [`manifest.webmanifest`](../site/manifest.webmanifest), [`sw.js`](../site/sw.js), [`icons/`](../site/icons/) |
+| [`tools/`](../tools/) | Repo automation, branding & verification | [`bootstrap.py`](../tools/bootstrap.py), [`render_branding.py`](../tools/render_branding.py), [`render_icons.py`](../tools/render_icons.py), [`qa_capture.py`](../tools/qa_capture.py), [`security_audit.py`](../tools/security_audit.py), [`install_harness_rules.py`](../tools/install_harness_rules.py) |
 | [`dist/`](../dist/) *(gitignored)* | Compiled autonomous offline HTML output | `dist/webapp-starter-standalone.html` |
 
 ## Common Development Commands

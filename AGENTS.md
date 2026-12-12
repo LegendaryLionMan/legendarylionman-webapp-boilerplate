@@ -17,6 +17,7 @@ Start each session by running `python -m webapp_starter.cli status` and reading 
    - `site/` uses plain HTML, CSS custom properties, and vanilla JS with **zero external CDNs or webfont `@import` calls**.
    - `python -m webapp_starter.cli build` compiles `site/` into a single autonomous offline HTML file in `dist/` with 0 external HTTP(S) resource requests.
    - Local dev servers (`cli serve`) MUST bind strictly to `127.0.0.1` (never `0.0.0.0`).
+   - `site/` ships `manifest.webmanifest`, `sw.js`, and `icons/` so a deployed copy is installable as an app and opens offline; the standalone bundle MUST stay free of them (the bundler strips the `PWA-BEGIN`/`PWA-END` blocks).
 3. **Optional MiniMax `mmx 1.0.31+` Policy**:
    - MiniMax is **strictly optional** per project: non-AI apps must run, test (`pytest`), bundle (`cli build`), and pass `cli doctor` with exit code `0` even when `mmx` is not installed (pass `--require-mmx` when an AI app requires it).
    - Whenever MiniMax IS used, route ALL calls through [`src/webapp_starter/mmx.py`](src/webapp_starter/mmx.py):
@@ -42,8 +43,8 @@ Because multiple harnesses and LLMs work on this codebase over time, **strict ti
 | `04. Documentation/` | `TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `SKILLS.md`, `header-banner.png` |
 | `05. Go-Live/` | SemVer release, verification &amp; publishing checklist (`RELEASE.md`) |
 | `src/webapp_starter/` | Production Python modules (`paths.py`, `bundler.py`, `cli.py`, optional `mmx.py`) |
-| `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, optional local assets) |
-| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) |
+| `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `icons/`, optional local assets) |
+| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `render_icons.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) |
 | `tests/` | Automated `pytest` unit, hygiene &amp; Playwright multi-viewport E2E tests |
 | `qa_screenshots/` | Deterministic Playwright captures referenced in `README.md` |
 | `dist/` *(gitignored)* | Generated standalone offline HTML builds |

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import pytest
 
@@ -58,6 +59,7 @@ def test_cli_doctor_succeeds_even_when_optional_mmx_is_absent(monkeypatch: pytes
     out = json.loads(capsys.readouterr().out)
     assert rc_optional == 0
     assert out["site_ready"] is True
+    assert out["pwa_ready"] is True
     assert out["mmx"]["optional"] is True
     assert out["mmx"]["installed"] is False
 
@@ -85,6 +87,57 @@ def test_bundler_produces_zero_cdn_standalone_html(tmp_path: Path):
     assert 'data-inlined-from="styles.css"' in html
     assert 'data-inlined-from="app.js"' in html
     assert bundler.find_external_dependencies(html) == []
+
+
+def test_standalone_bundle_drops_the_pwa_blocks(tmp_path: Path):
+    out_file = tmp_path / "standalone.html"
+    html = bundler.build_standalone_html(paths.SITE_DIR, out_file).read_text(encoding="utf-8")
+    assert "PWA-BEGIN" not in html and "PWA-END" not in html
+    assert 'rel="manifest"' not in html
+    assert "apple-touch-icon" not in html
+    assert "serviceWorker" not in html
+
+
+def test_site_manifest_icons_and_service_worker_are_consistent():
+    manifest = json.loads((paths.SITE_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["start_url"] == "./"
+    assert manifest["scope"] == "./"
+    assert manifest["display"] == "standalone"
+    assert manifest["theme_color"] == manifest["background_color"]
+
+    purposes = {(icon["sizes"], icon.get("purpose", "any")) for icon in manifest["icons"]}
+    assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= purposes
+    for icon in manifest["icons"]:
+        assert (paths.SITE_DIR / icon["src"]).is_file(), f"missing icon: {icon['src']}"
+
+    index_html = (paths.SITE_DIR / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="manifest" href="manifest.webmanifest">' in index_html
+
+    sw_source = (paths.SITE_DIR / "sw.js").read_text(encoding="utf-8")
+    shell = re.search(r"const SHELL = \[(.*?)\];", sw_source, re.DOTALL)
+    assert shell, "site/sw.js must precache a SHELL list"
+    precached = re.findall(r"'([^']+)'", shell.group(1))
+    assert "./" in precached and "index.html" in precached
+    for rel in precached:
+        if rel == "./":
+            continue
+        assert (paths.SITE_DIR / rel).is_file(), f"service worker precaches a missing file: {rel}"
+
+
+def test_pwa_icons_have_the_declared_sizes_and_alpha():
+    Image = pytest.importorskip("PIL.Image")
+    manifest = json.loads((paths.SITE_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    for icon in manifest["icons"]:
+        with Image.open(paths.SITE_DIR / icon["src"]) as im:
+            width, height = im.size
+            assert f"{width}x{height}" == icon["sizes"], icon["src"]
+            corner_alpha = im.convert("RGBA").getpixel((0, 0))[3]
+            # Maskable icons are full bleed; "any" icons keep their rounded corners see-through.
+            assert corner_alpha == (255 if icon.get("purpose") == "maskable" else 0), icon["src"]
+
+
+def test_local_server_serves_the_manifest_as_json():
+    assert cli._LocalStaticHandler.extensions_map[".webmanifest"] == "application/manifest+json; charset=utf-8"
 
 
 def test_bundler_rejects_external_cdn_stylesheet(tmp_path: Path):

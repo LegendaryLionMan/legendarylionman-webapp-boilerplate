@@ -2,6 +2,10 @@
 
 Inlines local CSS, JS, and optional image assets from ``site/`` into a single
 portable HTML file with zero external CDN or font dependencies.
+
+Blocks marked ``<!-- PWA-BEGIN -->`` … ``<!-- PWA-END -->`` (web app manifest,
+icons, service worker registration) are removed: a single local file cannot be
+installed as an app or register a service worker.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ _EXTERNAL_RESOURCE_RE = re.compile(
     r'(?:src|href)=["\']https?://[^"\']+["\']|@import\s+url\(["\']?https?://',
     re.IGNORECASE,
 )
+_PWA_BLOCK_RE = re.compile(r"[ \t]*<!-- PWA-BEGIN\b.*?<!-- PWA-END -->\n?", re.DOTALL)
 
 
 def _is_external(ref: str) -> bool:
@@ -64,6 +69,8 @@ def build_standalone_html(
     out.parent.mkdir(parents=True, exist_ok=True)
 
     html = entry.read_text(encoding="utf-8")
+    # Drop the installability blocks: manifest, icons and service worker registration.
+    html = _PWA_BLOCK_RE.sub("", html)
 
     def _replace_css(match: re.Match[str]) -> str:
         href = match.group(1)

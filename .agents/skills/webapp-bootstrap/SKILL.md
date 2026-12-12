@@ -29,7 +29,7 @@ python tools/bootstrap.py --name "My Studio" --slug my-studio --description "Cro
   pip install -e ".[dev]"
   ```
 
-## 2. Customize Signature Hero Banner (`1120×360 @ 2x`)
+## 2. Customize Signature Hero Banner (`1120×360 @ 2x`) & PWA Icons
 
 Edit `tools/branding.json` (eyebrow, `title_white`, `title_gold`, `subtitle`, `description`, `pills`, `version`, `device_badge`, `status_right`), then run:
 
@@ -38,6 +38,12 @@ python tools/render_branding.py
 ```
 
 Visually inspect `04. Documentation/header-banner.png` at 1:1 scale to confirm balanced typography, crisp contrast, and zero clipped text.
+
+`tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest`. The icons in `site/icons/` keep the template brand mark; after changing the mark in `site/index.html`, re-render them and raise `CACHE` in `site/sw.js`:
+
+```powershell
+python tools/render_icons.py --accent "#f0c53c"
+```
 
 ## 3. Optional: Sync Global Harness Rules
 
