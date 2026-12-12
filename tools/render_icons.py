@@ -67,7 +67,8 @@ def build_icon_svg(size: int, *, maskable: bool, accent: str) -> str:
 
 
 def render_icons(out_dir: Path = DEFAULT_OUT_DIR, accent: str = "#f0c53c") -> list[Path]:
-    out_dir = Path(out_dir)
+    # Resolve first: --out may be relative to the working directory or outside the repo.
+    out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     with sync_playwright() as p:
@@ -89,6 +90,14 @@ def render_icons(out_dir: Path = DEFAULT_OUT_DIR, accent: str = "#f0c53c") -> li
     return written
 
 
+def _display_path(path: Path) -> str:
+    """Repository-relative path when the file is inside the repo, otherwise the plain path."""
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Render the PWA icons of site/ (manifest.webmanifest).")
     parser.add_argument("--out", default=str(DEFAULT_OUT_DIR), help="Output directory (default: site/icons)")
@@ -96,7 +105,7 @@ def main() -> int:
     args = parser.parse_args()
 
     for path in render_icons(Path(args.out), args.accent):
-        print(f"icon: {path.relative_to(ROOT).as_posix()} ({path.stat().st_size} bytes)")
+        print(f"icon: {_display_path(path)} ({path.stat().st_size} bytes)")
     return 0
 
 

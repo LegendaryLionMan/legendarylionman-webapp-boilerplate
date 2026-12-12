@@ -124,6 +124,18 @@ def test_site_manifest_icons_and_service_worker_are_consistent():
         assert (paths.SITE_DIR / rel).is_file(), f"service worker precaches a missing file: {rel}"
 
 
+def test_pwa_icons_have_the_declared_sizes_and_alpha():
+    Image = pytest.importorskip("PIL.Image")
+    manifest = json.loads((paths.SITE_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    for icon in manifest["icons"]:
+        with Image.open(paths.SITE_DIR / icon["src"]) as im:
+            width, height = im.size
+            assert f"{width}x{height}" == icon["sizes"], icon["src"]
+            corner_alpha = im.convert("RGBA").getpixel((0, 0))[3]
+            # Maskable icons are full bleed; "any" icons keep their rounded corners see-through.
+            assert corner_alpha == (255 if icon.get("purpose") == "maskable" else 0), icon["src"]
+
+
 def test_local_server_serves_the_manifest_as_json():
     assert cli._LocalStaticHandler.extensions_map[".webmanifest"] == "application/manifest+json; charset=utf-8"
 
