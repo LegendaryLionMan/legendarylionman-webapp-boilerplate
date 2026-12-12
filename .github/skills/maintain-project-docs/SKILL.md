@@ -29,15 +29,10 @@ Before finishing a session or handing off to another harness/LLM:
 2. Keep `CLAUDE.md`, `GEMINI.md`, and `.github/copilot-instructions.md` as thin pointers to `AGENTS.md` (never duplicate rule text), and keep `project-status.json` current.
 3. Run `python -m pytest tests/ -q` and `python tools/security_audit.py` and confirm clean `git status`.
 
-## 3. Mandatory SemVer Version Bump & GitHub Release Gate
+## 3. Release on Merge (any harness)
 
-Before pushing a release to `origin`:
-1. Always default to `+1` patch increments (e.g. `v1.0.0 -> v1.0.1`) unless the user chooses a major/minor jump; proactively recommend a bigger release jump whenever a batch of changes is substantial enough to warrant it.
-2. Sync the new version across:
-   - `pyproject.toml`
-   - `src/webapp_starter/__init__.py`
-   - `tools/branding.json` (and regenerate `04. Documentation/header-banner.png` via `python tools/render_branding.py`)
-   - `site/index.html`
-   - `README.md` (release badge &amp; link)
-   - `CHANGELOG.md` (dated `## [vX.Y.Z] - YYYY-MM-DD` section)
-3. Commit, push `main` + annotated tag `vX.Y.Z`, and publish via `gh release create vX.Y.Z --title "..." --notes "..."`.
+Every pull request merged into the default branch publishes a release: fewer than 5 pull requests in the release → patch (`v1.4.2` → `v1.4.3`), 5 or more → minor (`v1.4.3` → `v1.5.0`); the major number changes only with the owner's approval (Actions → *Release on merge* → Run workflow → `bump: major`).
+1. In each pull request write the change under `## [Unreleased]` in `CHANGELOG.md` (plus `### Upgrade notes for derived projects` when siblings must act). Never edit version numbers, push tags or run `gh release create`; CI rejects a pull request that changes the version.
+2. After the merge `.github/workflows/auto-release.yml` (`tools/auto_release.py`, configured by `tools/release.json`) bumps every version field, rolls the CHANGELOG, opens and merges `release: vX.Y.Z`, tags it and starts the publish workflows.
+3. Check the runs passed and pull `main` before new work. A new version field goes into `tools/release.json` (`files`), never into a hand edit.
+

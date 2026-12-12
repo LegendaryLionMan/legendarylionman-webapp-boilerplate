@@ -32,7 +32,10 @@
     "04. Documentation/STRUCTURE-POLICY.md",
     "04. Documentation/HARNESS-RULES.md",
     "04. Documentation/SKILLS.md",
-    "04. Documentation/BOILERPLATE-UPGRADES.md"
+    "04. Documentation/BOILERPLATE-UPGRADES.md",
+    "tools/auto_release.py",
+    ".github/workflows/auto-release.yml",
+    "tests/test_auto_release.py"
   ],
   "merge": [
     "AGENTS.md",
@@ -64,7 +67,8 @@
     "04. Documentation/USER_MANUAL.md",
     "04. Documentation/PROJECTS.md",
     "04. Documentation/header-banner.png",
-    "qa_screenshots/**"
+    "qa_screenshots/**",
+    "tools/release.json"
   ],
   "upstream_reference": [
     "tools/boilerplate_upgrade.py",

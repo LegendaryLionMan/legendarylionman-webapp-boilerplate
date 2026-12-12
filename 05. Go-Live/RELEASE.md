@@ -18,31 +18,29 @@ Use this checklist before tagging and publishing a release to GitHub (`origin`).
   ```
 - [ ] Visually inspect `04. Documentation/header-banner.png` and `qa_screenshots/*.png` if branding or UI changed.
 
-## 2. SemVer Version Bump & Metadata Sync
+## 2. Release on Merge
 
-Always default to `+1` patch increments (e.g. `v1.0.0 -> v1.0.1`) unless the user decides to jump a major/minor release number; proactively flag when accumulated changes are substantial enough to warrant a larger jump. Synchronize the chosen version across all canonical locations:
+Every pull request merged into the default branch publishes a release: fewer than 5 pull requests in the release → patch (`v1.4.2` → `v1.4.3`), 5 or more → minor (`v1.4.3` → `v1.5.0`); the major number changes only with the owner's approval (Actions → *Release on merge* → Run workflow → `bump: major`).
 
-- [ ] [`pyproject.toml`](../pyproject.toml) (`version = "X.Y.Z"`)
-- [ ] [`src/webapp_starter/__init__.py`](../src/webapp_starter/__init__.py) (`__version__ = "X.Y.Z"`)
-- [ ] [`tools/branding.json`](../tools/branding.json) (`"version": "X.Y.Z"`) and re-run `python tools/render_branding.py`
-- [ ] [`site/index.html`](../site/index.html) (visible release pill)
-- [ ] [`README.md`](../README.md) (release badge and Releases link)
-- [ ] [`CHANGELOG.md`](../CHANGELOG.md) (dated `## [vX.Y.Z] - YYYY-MM-DD` section with an `### Upgrade notes for derived projects` subsection — `upgrade --check` shows it to every sibling)
-- [ ] Sync all modified skills identically between `.agents/skills/` and `.github/skills/`
+`.github/workflows/auto-release.yml` + `tools/auto_release.py` (managed, identical in every repository) do it after each merge, driven by the project's `tools/release.json`: they count the pull requests since the last tag, bump every configured version field, move `CHANGELOG.md` `[Unreleased]` into the dated section with a **Pull requests** list, run the project's `after_bump` commands, open the `release/vX.Y.Z` pull request, start the required checks on it (pull requests opened with `GITHUB_TOKEN` start no workflows), merge it, tag the merge commit and start the `publish` workflows. CI's step *Versions are bumped only by the release workflow* (`auto_release.py guard`) fails any other pull request that changes the version, so the rule holds for every harness, LLM and person. Repository needs: default branch protected with required checks, and Actions → General → *Allow GitHub Actions to create and approve pull requests* on. On a repository's first release the owner approves the held runs of the Actions bot (first-time contributor) once.
 
-## 3. Publish & Verify Release
+| Event | What happens |
+| :--- | :--- |
+| PR merged into `main` | *Release on merge* picks the bump (1–4 PRs → patch, 5+ → minor), updates the files listed in [`tools/release.json`](../tools/release.json) (`pyproject.toml`, `src/webapp_starter/__init__.py`, `tools/branding.json`, `site/index.html`, `README.md`) and `CHANGELOG.md`, and opens `release: vX.Y.Z` |
+| Release PR checks pass | The workflow merges it, tags `vX.Y.Z` on the merge commit and starts `release.yml` (GitHub Release + `dist/*-standalone.html`) |
+| Major release | Only with the owner's approval: **Actions → Release on merge → Run workflow → bump: major** |
 
-- [ ] Commit all synced changes cleanly on `main` (or merge verified PR into `main`).
-- [ ] Create annotated tag `vX.Y.Z` and push `main` + tag:
-  ```powershell
-  git tag -a vX.Y.Z -m "Release vX.Y.Z"
-  git push origin main --follow-tags
-  ```
-- [ ] Publish the GitHub Release; `.github/workflows/release.yml` builds and attaches `dist/*-standalone.html` (on the tag push it creates the release with generated notes if none exists yet — polish them with `gh release edit`):
-  ```powershell
-  gh release create vX.Y.Z --title "vX.Y.Z — <Summary>" --notes "<Release Notes>"
-  ```
-- [ ] Confirm GitHub Actions CI passes on `main` and record the tag/release URL in `CHANGELOG.md` and `project-status.json`.
+In each pull request:
+
+- [ ] Describe the change under `## [Unreleased]` in [`CHANGELOG.md`](../CHANGELOG.md), with an `### Upgrade notes for derived projects` subsection when siblings must act (`upgrade --check` shows it to every sibling).
+- [ ] Do **not** change version numbers, push tags or run `gh release create` — CI rejects a pull request that changes the version.
+- [ ] Sync all modified skills identically between `.agents/skills/` and `.github/skills/`.
+
+## 3. After the Merge
+
+- [ ] *Release on merge*, the `release: vX.Y.Z` pull request and *Release* succeeded; the release has its notes and `dist/*-standalone.html`.
+- [ ] If the run failed (a held or failed check, a conflict), fix the cause and run *Release on merge* again by hand (`bump: auto`); a release that was merged but not tagged is finished by the next run.
+- [ ] Pull `main` before starting new work.
 
 ## 4. Roll Out to Sibling Projects
 

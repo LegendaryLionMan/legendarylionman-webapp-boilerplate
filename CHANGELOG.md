@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Release on merge** for every repository built from the boilerplate: `.github/workflows/auto-release.yml` + `tools/auto_release.py` (managed) and the project's `tools/release.json` (project-owned). Every merged pull request publishes a release — 1–4 PRs → patch, 5+ → minor, major only by the owner (`bump: major`). The workflow bumps every configured version field, rolls the CHANGELOG (with the list of PRs), opens the `release/vX.Y.Z` pull request, starts the required checks on it, merges it, tags the merge commit and starts the publish workflows. `tests/test_auto_release.py` covers the rule, version files and CHANGELOG formats.
+- CI step *Versions are bumped only by the release workflow* (`tools/auto_release.py guard`) fails any pull request that changes the version, so the rule holds for every harness and LLM.
 - **Installable Web App (PWA)**: `site/manifest.webmanifest`, `site/sw.js` (precached shell, cache-first images, network-first with cache fallback) and `site/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) make a deployed copy installable as an app from Chrome/Edge on Android, iOS and desktop, and keep the shell usable offline.
 - **`tools/render_icons.py`**: Renders the icons from the brand mark of `site/index.html` (`python tools/render_icons.py [--accent "#f0c53c"]`).
 - **PWA verification**: `tests/test_cli_and_bundler.py` checks manifest, icons and service-worker consistency plus the stripped bundle; `tests/test_e2e_browser.py` adds a live installability and offline-reload check.
@@ -21,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tests/test_boilerplate_upgrade.py`: lineage parsing, manifest coverage of every tracked file, registry sync, and end-to-end upgrades against throwaway Git repositories.
 
 ### Changed
+- `HARNESS-RULES.md` rule 7: "ask before bumping" is replaced by release on merge (installed for Claude Code, Codex, Gemini/Antigravity, OpenCode and Kilo Code by `tools/install_harness_rules.py`).
+- The banner's gold pill no longer shows the version (`MIT · Zero-Build`): releases run on GitHub's runners, which cannot re-render the banner; the README badge shows the version.
 - `bundler.py` removes the `<!-- PWA-BEGIN -->` … `<!-- PWA-END -->` blocks of `site/index.html`, so the standalone offline HTML stays a pure single file.
 - `tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest` for newly instantiated projects.
 - The Playwright E2E suite now serves `site/` through the `cli serve` handler; `tools/qa_capture.py` does too (correct manifest MIME type).
@@ -37,6 +41,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tools/render_branding.py` painted the page dark behind the rounded banner card and saved an opaque PNG, so `header-banner.png` showed black wedges outside its corners on GitHub's light theme. The page background is now transparent and the screenshot uses `omit_background=True`; the banner was re-rendered.
 
 ### Upgrade notes for derived projects
+- Copy `tools/auto_release.py`, `.github/workflows/auto-release.yml` and `tests/test_auto_release.py`; write `tools/release.json` for the project (version file, every other version field, CHANGELOG heading format, `check_workflows` that report the required checks, `publish` workflows). Add `workflow_dispatch` to the check and publish workflows and the guard step to the required CI job.
+- Repository settings: protect the default branch (pull request + required checks) and turn on Actions → General → *Allow GitHub Actions to create and approve pull requests*. Approve the Actions bot's held runs once on the first release pull request.
 - Copy `site/manifest.webmanifest`, `site/sw.js` and `site/icons/` (or run `python tools/render_icons.py`), add the two `PWA-BEGIN`/`PWA-END` blocks to `site/index.html`, strip them in your bundler, and map `.webmanifest` to `application/manifest+json` in your dev server. Installing as an app requires HTTPS or `localhost`.
 - Record your lineage once: `python tools/boilerplate_upgrade.py adopt --version 1.0.1` (projects bootstrapped from `v1.0.1` with a hand-written or list-shaped `boilerplate` block can run it too; other boilerplates in a list are kept). From then on `upgrade --check` / `--apply` bring in managed fixes.
 - The security-audit and `mmx.py` fixes are in managed files: `upgrade --apply` merges them into `tools/security_audit.py` and `src/<package>/mmx.py`. Re-run `python tools/security_audit.py` afterwards — it may now flag escaped Windows profile paths that slipped through before.
