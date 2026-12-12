@@ -134,23 +134,35 @@ def read_lineage(state: dict[str, Any], repo: str = DEFAULT_REPO) -> dict[str, A
         except ValueError:
             version = None
         revision = _pick(entry, "revision") or state.get("template_revision")
+        verified = entry.get("verified")
+        pending = entry.get("pending") if isinstance(entry.get("pending"), dict) else None
         return {
             "repo": entry_repo or repo,
             "version": version,
             "revision": str(revision) if revision else None,
             "synced_at": _pick(entry, "synced_at"),
+            # True: the revision is proven to be the upstream commit the project matches.
+            # False: unproven (e.g. a "Use this template" copy); upgrades refuse until `verify`.
+            # None: recorded before verification existed (trusted as before).
+            "verified": verified if isinstance(verified, bool) else None,
+            "source_revision": entry.get("source_revision"),
+            # Work an earlier `upgrade --apply --managed-only` left for later (merge files).
+            "pending": pending,
         }
     return None
 
 
 def write_lineage(state: dict[str, Any], lineage: dict[str, Any], repo: str = DEFAULT_REPO) -> dict[str, Any]:
     """Store ``lineage`` for ``repo`` in ``state``; keeps other boilerplates of a list intact."""
-    entry = {
+    entry: dict[str, Any] = {
         "repo": repo,
         "version": lineage["version"],
         "revision": lineage["revision"],
         "synced_at": lineage.get("synced_at") or date.today().isoformat(),
     }
+    for optional in ("verified", "source_revision", "pending"):
+        if lineage.get(optional) is not None:
+            entry[optional] = lineage[optional]
     block = state.get("boilerplate")
     if isinstance(block, list):
         kept = [
@@ -382,6 +394,19 @@ def get_version_info(root: Path, *, offline: bool = False, remote_url: str | Non
     hint = None
     if status == "untracked":
         hint = "No boilerplate lineage recorded; run `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>`."
+    if kind != "template" and lineage.get("verified") is False:
+        status = "unverified" if not offline else status
+        hint = ((hint + " ") if hint else "") + (
+            "The boilerplate commit this project matches is not proven; run "
+            "`python tools/boilerplate_upgrade.py verify` (or `adopt --version X.Y.Z --revision <sha>`)."
+        )
+    if kind != "template" and lineage.get("pending"):
+        pending = lineage["pending"]
+        status = "partial" if not offline else status
+        hint = ((hint + " ") if hint else "") + (
+            f"`upgrade --apply --managed-only` to v{pending.get('version')} left {len(pending.get('paths', []))} merge "
+            "file(s) pending; run `upgrade --apply` (without --managed-only) to finish."
+        )
     raw_block = state.get("boilerplate")
     if kind != "template" and raw_block is not None and not (
         isinstance(raw_block, dict) and {"repo", "version", "revision", "synced_at"} <= raw_block.keys()
@@ -394,6 +419,8 @@ def get_version_info(root: Path, *, offline: bool = False, remote_url: str | Non
         "current_version": lineage["version"],
         "current_revision": lineage["revision"],
         "synced_at": lineage["synced_at"],
+        "verified": lineage.get("verified"),
+        "pending": lineage.get("pending"),
         "latest_version": latest["version"] if latest else None,
         "latest_source": latest.get("source") if latest else None,
         "status": status,
@@ -422,7 +449,7 @@ def adopt_boilerplate(root: Path, version: str, *, revision: str | None = None, 
     if not resolved or not _SHA_RE.fullmatch(resolved):
         raise ValueError(f"Could not resolve the commit of v{norm}; pass --revision <full-sha>.")
     state.setdefault("kind", "project")
-    write_lineage(state, {"version": norm, "revision": resolved})
+    write_lineage(state, {"version": norm, "revision": resolved, "verified": True})
     _write_status(root, state)
     return read_lineage(state) or {}
 
@@ -455,7 +482,19 @@ def parse_changelog_between(text: str, from_version: str | None, to_version: str
 # --------------------------------------------------------------------------- upgrade
 
 
-def _resolve_refs(root: Path, info: dict[str, Any], *, to_version: str | None, remote_url: str | None) -> tuple[str, str, str | None, str]:
+def _resolve_refs(
+    root: Path,
+    info: dict[str, Any],
+    *,
+    to_version: str | None,
+    remote_url: str | None,
+    from_version: str | None = None,
+) -> tuple[str, str, str | None, str]:
+    """(from_ref, to_ref, from_version, target).
+
+    ``from_version`` re-plans from an explicit older release: use it to recover a lineage
+    that claims more than was applied (e.g. an old `--managed-only` run that advanced it).
+    """
     fetch_boilerplate(root, remote_url=remote_url)
     if to_version:
         target = normalize_version(to_version)
@@ -473,6 +512,13 @@ def _resolve_refs(root: Path, info: dict[str, Any], *, to_version: str | None, r
     if not _verify_commit(root, to_ref):
         raise ValueError(f"Boilerplate tag v{target} not found upstream.")
 
+    if from_version:
+        from_version = normalize_version(from_version)
+        from_ref = f"{TAG_NAMESPACE}/v{from_version}"
+        if not _verify_commit(root, from_ref):
+            raise ValueError(f"Boilerplate tag v{from_version} (--from) not found upstream.")
+        return from_ref, to_ref, from_version, target
+
     from_version, from_rev = info.get("current_version"), info.get("current_revision")
     from_ref = None
     if from_rev and _verify_commit(root, from_rev):
@@ -487,19 +533,34 @@ def _resolve_refs(root: Path, info: dict[str, Any], *, to_version: str | None, r
     return from_ref, to_ref, from_version, target
 
 
-def upgrade_check(root: Path, *, to_version: str | None = None, remote_url: str | None = None) -> dict[str, Any]:
+def upgrade_check(
+    root: Path, *, to_version: str | None = None, remote_url: str | None = None, from_version: str | None = None,
+) -> dict[str, Any]:
     root = Path(root).resolve()
     info = get_version_info(root, remote_url=remote_url)
-    _from_ref, to_ref, from_version, target = _resolve_refs(root, info, to_version=to_version, remote_url=remote_url)
+    _from_ref, to_ref, from_version, target = _resolve_refs(
+        root, info, to_version=to_version, remote_url=remote_url, from_version=from_version,
+    )
     changelog = (_show(root, to_ref, "CHANGELOG.md") or b"").decode("utf-8", errors="replace")
-    return {"from_version": from_version, "to_version": target, "entries": parse_changelog_between(changelog, from_version, target)}
+    return {
+        "from_version": from_version,
+        "to_version": target,
+        "verified": info.get("verified"),
+        "pending": info.get("pending"),
+        "hint": info.get("hint"),
+        "entries": parse_changelog_between(changelog, from_version, target),
+    }
 
 
-def upgrade_plan(root: Path, *, to_version: str | None = None, remote_url: str | None = None) -> dict[str, Any]:
+def upgrade_plan(
+    root: Path, *, to_version: str | None = None, remote_url: str | None = None, from_version: str | None = None,
+) -> dict[str, Any]:
     root = Path(root).resolve()
     state = _read_status(root)
     info = get_version_info(root, remote_url=remote_url)
-    from_ref, to_ref, from_version, target = _resolve_refs(root, info, to_version=to_version, remote_url=remote_url)
+    from_ref, to_ref, from_version, target = _resolve_refs(
+        root, info, to_version=to_version, remote_url=remote_url, from_version=from_version,
+    )
     manifest = json.loads((_show(root, to_ref, MANIFEST_PATH) or b"null").decode("utf-8")) or load_manifest(root)
     identity = project_identity(root, state)
     raw = _git(root, "diff", "--name-status", "--no-renames", from_ref, to_ref).stdout
@@ -515,6 +576,8 @@ def upgrade_plan(root: Path, *, to_version: str | None = None, remote_url: str |
     return {
         "from_ref": from_ref,
         "to_ref": to_ref,
+        "verified": info.get("verified"),
+        "pending": info.get("pending"),
         "from_version": from_version,
         "to_version": target,
         "identity": identity,
@@ -600,6 +663,106 @@ def _apply_file(root: Path, item: dict[str, str], plan: dict[str, Any], pairs: l
     return "conflict" if conflicted else "applied"
 
 
+def _managed_paths(root: Path, ref: str, manifest: dict[str, Any]) -> set[str]:
+    listed = _git(root, "ls-tree", "-r", "--name-only", ref).stdout.splitlines()
+    return {path for path in listed if classify_path(path, manifest) == "managed"}
+
+
+def _managed_mismatches(
+    root: Path, ref: str, manifest: dict[str, Any], identity: dict[str, str], known: set[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """(differing, missing) managed files of the project against the upstream commit ``ref``.
+
+    ``known`` widens the comparison to managed paths of other candidate commits: a file the
+    project has but ``ref`` lacks then counts as differing (the project is past ``ref``).
+    """
+    pairs = identity_replacements(identity)
+    upstream_paths = _managed_paths(root, ref, manifest)
+    differing: list[str] = []
+    missing: list[str] = []
+    for path in sorted(upstream_paths | (known or set())):
+        local = root / map_path(path, identity)
+        if path not in upstream_paths:
+            if local.is_file():
+                differing.append(map_path(path, identity))
+            continue
+        if not local.is_file():
+            missing.append(map_path(path, identity))
+            continue
+        theirs_raw = _show(root, ref, path)
+        theirs, ours = _decode(theirs_raw), _decode(local.read_bytes())
+        if theirs is None or ours is None:
+            if theirs_raw != local.read_bytes():
+                differing.append(map_path(path, identity))
+            continue
+        if not is_upstream_reference(path, manifest):
+            theirs = rename_text(theirs, pairs)
+        if theirs.replace("\r\n", "\n") != ours.replace("\r\n", "\n"):
+            differing.append(map_path(path, identity))
+    return differing, missing
+
+
+def verify_baseline(
+    root: Path, *, revision: str | None = None, write: bool = False, remote_url: str | None = None, limit: int = 50,
+) -> dict[str, Any]:
+    """Find the upstream commit whose managed files match this project, and optionally record it.
+
+    Candidates are the commits from the recorded version's tag up to the next release (oldest
+    first), or the one ``revision`` given. Files the project deleted are listed but do not
+    count against a match. Nothing is written unless ``write`` and a candidate matches.
+    """
+    root = Path(root).resolve()
+    state = _read_status(root)
+    if state.get("kind") == "template":
+        raise ValueError("verify applies to project checkouts, not to the boilerplate itself.")
+    lineage = read_lineage(state) or {}
+    version = lineage.get("version")
+    fetch_boilerplate(root, remote_url=remote_url)
+    identity = project_identity(root, state)
+    if revision:
+        if not _verify_commit(root, revision):
+            raise ValueError(f"Commit {revision} is not part of the boilerplate's history.")
+        candidates = [_git(root, "rev-parse", f"{revision}^{{commit}}").stdout.strip()]
+    else:
+        if not version:
+            raise ValueError("No boilerplate version recorded; run `adopt --version X.Y.Z` first.")
+        tag = f"{TAG_NAMESPACE}/v{version}"
+        if not _verify_commit(root, tag):
+            raise ValueError(f"Boilerplate tag v{version} not found upstream.")
+        tags = _git(root, "for-each-ref", "--format=%(refname:strip=3)", TAG_NAMESPACE, check=False).stdout.split()
+        newer = sorted(
+            (parse_semver(t), t) for t in tags if _SEMVER_RE.fullmatch(t) and compare_semver(normalize_version(t), version) > 0
+        )
+        end = f"{TAG_NAMESPACE}/{newer[0][1]}" if newer else MAIN_REF
+        later = _git(root, "rev-list", "--first-parent", "--reverse", f"{tag}..{end}", check=False).stdout.split()
+        candidates = [_git(root, "rev-parse", f"{tag}^{{commit}}").stdout.strip(), *later][:limit]
+
+    manifest = load_manifest(root)
+    known = set().union(*(_managed_paths(root, sha, manifest) for sha in candidates)) if candidates else set()
+    checked: list[dict[str, Any]] = []
+    matched = None
+    for sha in candidates:
+        differing, missing = _managed_mismatches(root, sha, manifest, identity, known)
+        checked.append({"revision": sha, "differing": differing, "missing": missing})
+        if not differing:
+            matched = sha
+            break
+    written = False
+    if matched and write:
+        write_lineage(state, {**lineage, "version": version or lineage.get("version"), "revision": matched, "verified": True})
+        _write_status(root, state)
+        written = True
+    best = min(checked, key=lambda c: len(c["differing"])) if checked else None
+    return {
+        "version": version,
+        "matched_revision": matched,
+        "written": written,
+        "candidates_checked": len(checked),
+        "closest": None if matched else best,
+        "missing_locally": checked[-1]["missing"] if matched and checked else [],
+    }
+
+
 def upgrade_apply(
     root: Path,
     *,
@@ -607,11 +770,18 @@ def upgrade_apply(
     branch: str | None = None,
     remote_url: str | None = None,
     managed_only: bool = False,
+    from_version: str | None = None,
 ) -> dict[str, Any]:
     root = Path(root).resolve()
     if _git(root, "status", "--porcelain").stdout.strip():
         raise ValueError("Commit or stash local changes before running `upgrade --apply`.")
-    plan = upgrade_plan(root, to_version=to_version, remote_url=remote_url)
+    plan = upgrade_plan(root, to_version=to_version, remote_url=remote_url, from_version=from_version)
+    if plan.get("verified") is False and not from_version:
+        raise ValueError(
+            "The boilerplate commit this project started from is not verified, so a 3-way merge could "
+            "overwrite local work. Run `python tools/boilerplate_upgrade.py verify` first (or "
+            "`adopt --version X.Y.Z --revision <sha>`, or pass --from X.Y.Z to choose the baseline yourself)."
+        )
     target = plan["to_version"]
     target_rev = _git(root, "rev-parse", f"{plan['to_ref']}^{{commit}}").stdout.strip()
 
@@ -626,17 +796,30 @@ def upgrade_apply(
         for item in plan["changes"][category]:
             results[_apply_file(root, item, plan, pairs)].append(item["local_path"])
 
-    if not results["conflict"]:
-        state = _read_status(root)
-        if state.get("kind") != "template":
-            write_lineage(state, {"version": target, "revision": target_rev})
-            _write_status(root, state)
+    pending_paths = [item["local_path"] for item in plan["changes"]["merge"]] if managed_only else []
+    state = _read_status(root)
+    if not results["conflict"] and state.get("kind") != "template":
+        current = read_lineage(state) or {}
+        if pending_paths:
+            # Managed files only: the merge files of this release are still owed, so the
+            # recorded version stays where it was and the remaining work is written down.
+            write_lineage(state, {
+                **current,
+                "pending": {"version": target, "revision": target_rev, "paths": pending_paths},
+            })
+        else:
+            write_lineage(state, {
+                "version": target, "revision": target_rev, "verified": True,
+                "source_revision": current.get("source_revision"),
+            })
+        _write_status(root, state)
     return {
         "branch": branch_name,
         "from_version": plan["from_version"],
         "to_version": target,
         "target_revision": target_rev,
         **results,
+        "pending_merge": pending_paths,
         "skipped_project_owned": [i["local_path"] for i in plan["changes"]["project_owned"]],
         "skipped_unclassified": [i["local_path"] for i in plan["changes"]["unclassified"]],
         "changelog_entries": plan["changelog_entries"],
@@ -802,13 +985,16 @@ def related_target(root: Path, repo: str, directory: Path) -> tuple[Path, str, s
 
 
 def _gh_json(args: list[str]) -> Any:
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=30, check=True)
-    return json.loads(proc.stdout)
+    # gh writes UTF-8; the platform codepage (cp1252 on Windows) fails on non-ASCII text.
+    proc = subprocess.run(
+        ["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=True,
+    )
+    return json.loads(proc.stdout or "null")
 
 
 def _gh_ok(endpoint: str) -> bool:
     try:
-        subprocess.run(["gh", "api", endpoint], capture_output=True, text=True, timeout=20, check=True)
+        subprocess.run(["gh", "api", endpoint], capture_output=True, timeout=20, check=True)
         return True
     except (OSError, subprocess.SubprocessError):
         return False
@@ -846,17 +1032,21 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
     rows: list[dict[str, Any]] = []
     for entry in registry["siblings"]:
         repo, branch = entry["repo"], entry["branch"]
-        state = _gh_status_json(repo, branch) or {}
+        fetched = _gh_status_json(repo, branch)
+        state = fetched or {}
         lineage = read_lineage(state) if state else None
         recorded = lineage["version"] if lineage else None
         status = _status_for(recorded, latest_version)
-        if status == "untracked" and entry["relation"] == "adopted":
+        if fetched is None and not _gh_ok(f"repos/{repo}"):
+            status = "unavailable"  # never reported as clean: the repository could not be read
+        elif status == "untracked" and entry["relation"] == "adopted":
             status = "adopted"
+        elif lineage and lineage.get("verified") is False:
+            status = "unverified"
+        elif lineage and lineage.get("pending"):
+            status = "partial"
         releases = _gh_quiet(["release", "list", "--repo", repo, "--limit", "1", "--json", "tagName"], [])
-        runs = _gh_quiet(
-            ["run", "list", "--repo", repo, "--branch", branch, "--event", "push", "--limit", "1",
-             "--json", "workflowName,conclusion"], [],
-        )
+        ci = ci_health(_ci_runs(repo, branch), entry.get("ci_workflow", "CI"), _ci_commits(repo, branch))
         prs = _gh_quiet(["pr", "list", "--repo", repo, "--state", "open", "--json", "number"], [])
         rows.append({
             "name": repo.split("/", 1)[1],
@@ -867,7 +1057,9 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
             "boilerplate_revision": (lineage["revision"] or "-")[:7] if lineage and lineage.get("revision") else "-",
             "lineage_standard": isinstance(state.get("boilerplate"), dict),
             "status": status,
-            "last_ci": f"{runs[0]['workflowName']}: {runs[0]['conclusion'] or 'running'}" if runs else "-",
+            "ci_workflow": entry.get("ci_workflow", "CI"),
+            "ci": ci,
+            "last_ci": f"{entry.get('ci_workflow', 'CI')}: {ci}",
             "open_prs": len(prs),
             "main_protected": _gh_ok(f"repos/{repo}/branches/{branch}/protection"),
             "pages": _gh_ok(f"repos/{repo}/pages"),
@@ -896,12 +1088,68 @@ def discover_unregistered(registry: dict[str, Any], *, owner: str = "LegendaryLi
     return found
 
 
+CI_STATES = ("verified", "failed", "pending", "unknown")
+
+
+def _ci_commits(repo: str, branch: str) -> list[str]:
+    """The default branch's head commit, then the head commits of the pull requests merged into it.
+
+    Under release on merge the head is a release merge made with GITHUB_TOKEN, which starts no
+    workflow; its pull request ran the checks on a commit with the same tree (branches must be
+    up to date), so that run speaks for the head.
+    """
+    head = (_gh_quiet(["api", f"repos/{repo}/commits/{branch}"], {}) or {}).get("sha")
+    if not head:
+        return []
+    pulls = _gh_quiet(["api", f"repos/{repo}/commits/{head}/pulls"], []) or []
+    return [head, *[pr["head"]["sha"] for pr in pulls if pr.get("merged_at") and (pr.get("head") or {}).get("sha")]]
+
+
+def _ci_runs(repo: str, branch: str) -> list[dict[str, Any]]:
+    runs: list[dict[str, Any]] = []
+    for sha in _ci_commits(repo, branch):
+        runs += _gh_quiet(
+            ["run", "list", "--repo", repo, "--commit", sha, "--limit", "30",
+             "--json", "workflowName,conclusion,status,headSha,event"], [],
+        ) or []
+    return runs
+
+
+def ci_health(runs: list[dict[str, Any]], workflow: str, commits: list[str]) -> str:
+    """CI state of the default branch for the sibling's own CI workflow.
+
+    ``commits`` is the head commit followed by the commits that may stand in for it (the head
+    of the pull request it merged). ``verified``: the workflow succeeded on the first of them
+    it ran on; ``failed``: it failed or was cancelled there; ``pending``: queued or running;
+    ``unknown``: it never ran on any of them (or the branch could not be read). Other
+    workflows (Pages, CodeQL, dependency graph) never stand in for CI.
+    """
+    for sha in commits:
+        matching = [
+            run for run in runs
+            if run.get("workflowName") == workflow and run.get("headSha") == sha
+            and run.get("event") in (None, "push", "pull_request", "workflow_dispatch", "schedule")
+        ]
+        if not matching:
+            continue
+        if any(run.get("status") != "completed" for run in matching):
+            return "pending"
+        return "verified" if all(run.get("conclusion") == "success" for run in matching) else "failed"
+    return "unknown"
+
+
 def fleet_drift(report: dict[str, Any]) -> list[str]:
-    """Siblings that lag behind the latest release, lack lineage, or miss the 'Related repos' block."""
+    """Siblings that lag, lack or misstate lineage, cannot be read, have failing CI, or miss 'Related repos'."""
     drift = [
         f"{row['name']} ({row['status']})"
         for row in report.get("repos", [])
-        if row["relation"] == "derived" and row["status"] in ("update-available", "untracked")
+        if (row["relation"] == "derived" and row["status"] in ("update-available", "untracked", "unverified", "partial"))
+        or row["status"] == "unavailable"
+    ]
+    drift += [
+        f"{row['name']} (ci {row['ci']})"
+        for row in report.get("repos", [])
+        if row.get("ci") in ("failed", "unknown")
     ]
     drift += [
         f"{row['name']} (related-repos {row['related_repos']})"
@@ -925,6 +1173,14 @@ def format_fleet_markdown(report: dict[str, Any]) -> str:
             notes.append("non-standard lineage block (`adopt` normalizes it)")
         if row["status"] == "untracked":
             notes.append("run `adopt`")
+        if row["status"] == "unverified":
+            notes.append("baseline unproven: run `verify --write`")
+        if row["status"] == "partial":
+            notes.append("merge files pending: finish `upgrade --apply`")
+        if row["status"] == "unavailable":
+            notes.append("repository or project-status.json could not be read")
+        if row.get("ci") in ("failed", "unknown"):
+            notes.append(f"CI ({row.get('ci_workflow', 'CI')}) {row['ci']} on the default branch head")
         related = row.get("related_repos") or "unknown"
         if related in ("missing", "stale"):
             notes.append("run `related --write`")
@@ -960,6 +1216,11 @@ def main(argv: list[str] | None = None) -> int:
     p_adopt.add_argument("--version", required=True)
     p_adopt.add_argument("--revision", default=None)
 
+    p_verify = sub.add_parser("verify", help="Find the boilerplate commit whose managed files match this project")
+    p_verify.add_argument("--revision", default=None, help="Check only this upstream commit")
+    p_verify.add_argument("--write", action="store_true", help="Record the matching commit as the verified baseline")
+    p_verify.add_argument("--json", action="store_true")
+
     p_up = sub.add_parser("upgrade", help="Inspect or apply boilerplate updates")
     mode = p_up.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="Show CHANGELOG entries and upgrade notes")
@@ -967,7 +1228,9 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--apply", action="store_true", help="Merge managed (+ merge) files on a new branch")
     p_up.add_argument("--to", default=None, help="Target version (default: latest release)")
     p_up.add_argument("--branch", default=None)
-    p_up.add_argument("--managed-only", action="store_true")
+    p_up.add_argument("--managed-only", action="store_true", help="Apply managed files only; merge files stay pending")
+    p_up.add_argument("--from", dest="from_version", default=None,
+                      help="Plan from this older release instead of the recorded one (recovery)")
     p_up.add_argument("--json", action="store_true")
 
     p_fleet = sub.add_parser("fleet", help="Status of every sibling in tools/siblings.json")
@@ -1005,19 +1268,41 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "adopt":
             _print_json(adopt_boilerplate(root, args.version, revision=args.revision, remote_url=args.remote_url))
             return 0
+        if args.command == "verify":
+            result = verify_baseline(root, revision=args.revision, write=args.write, remote_url=args.remote_url)
+            if args.json:
+                _print_json(result)
+            elif result["matched_revision"]:
+                note = " and recorded as verified" if result["written"] else " (add --write to record it)"
+                print(f"Managed files match boilerplate commit {result['matched_revision'][:12]}{note}.")
+                if result["missing_locally"]:
+                    print(f"Deleted in this project (ignored): {', '.join(result['missing_locally'])}")
+            else:
+                closest = result["closest"] or {}
+                print(
+                    f"No boilerplate commit after v{result['version']} matches the managed files "
+                    f"({result['candidates_checked']} checked). Closest: {str(closest.get('revision', '-'))[:12]} with "
+                    f"{len(closest.get('differing', []))} differing file(s): {', '.join(closest.get('differing', [])[:10])}",
+                    file=sys.stderr,
+                )
+                print("Record the baseline yourself with `adopt --version X.Y.Z --revision <sha>` once you know it.", file=sys.stderr)
+                return 1
+            return 0
         if args.command == "upgrade":
             if args.check:
-                result = upgrade_check(root, to_version=args.to, remote_url=args.remote_url)
+                result = upgrade_check(root, to_version=args.to, remote_url=args.remote_url, from_version=args.from_version)
                 if args.json:
                     _print_json(result)
                 else:
                     print(f"Boilerplate v{result['from_version']} -> v{result['to_version']}")
+                    if result.get("hint"):
+                        print(f"hint: {result['hint']}")
                     for entry in result["entries"]:
                         print(f"\n## v{entry['version']} ({entry['date']})")
                         print(entry["upgrade_notes"] or "(no upgrade notes)")
                 return 0
             if args.plan:
-                plan = upgrade_plan(root, to_version=args.to, remote_url=args.remote_url)
+                plan = upgrade_plan(root, to_version=args.to, remote_url=args.remote_url, from_version=args.from_version)
                 plan.pop("manifest", None)
                 if args.json:
                     _print_json(plan)
@@ -1029,13 +1314,19 @@ def main(argv: list[str] | None = None) -> int:
                         for item in items:
                             print(f"  {item['status']}  {item['local_path']}")
                 return 0
-            result = upgrade_apply(root, to_version=args.to, branch=args.branch, remote_url=args.remote_url, managed_only=args.managed_only)
+            result = upgrade_apply(
+                root, to_version=args.to, branch=args.branch, remote_url=args.remote_url,
+                managed_only=args.managed_only, from_version=args.from_version,
+            )
             result.pop("changelog_entries", None)
             _print_json(result)
             if result["conflict"]:
                 print("\nResolve the conflict markers, then record the new lineage with "
                       f"`python tools/boilerplate_upgrade.py adopt --version {result['to_version']}`.", file=sys.stderr)
                 return 1
+            if result["pending_merge"]:
+                print(f"\n{len(result['pending_merge'])} merge file(s) are pending; the recorded version stays until "
+                      "`upgrade --apply` (without --managed-only) brings them in.", file=sys.stderr)
             print("\nNext: review `git diff`, run pytest + security_audit.py, commit and open a PR.", file=sys.stderr)
             return 0
         if args.command == "fleet":

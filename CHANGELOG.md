@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **Bootstrap no longer records a lineage it cannot prove (B06).** Before, it recorded the upstream tag's commit as `revision` whatever the copy really came from. A copy of `main` after the tag then upgraded from the wrong base, and upstream changes landed as silent overwrites.
+  - It records `verified: true` only when `HEAD` is the tag's commit, or the checkout is a clone of the boilerplate with `HEAD` on an upstream branch.
+  - A *Use this template* copy or an archive gets `verified: false` and an empty `revision`, plus `source_revision` (its own `HEAD`) for the record. Bootstrap's output says to run `verify --write` after the first commit.
+  - New `boilerplate_upgrade.py verify [--write]` finds the oldest upstream commit, from the version's tag to the next release, whose managed files equal the project's, and records it. When none matches it shows the closest commit and the differing files.
+  - `version` reports `unverified`, and `upgrade --apply` refuses such a baseline until it is verified, adopted with `--revision`, or chosen with `--from`.
+- **`upgrade --apply --managed-only` no longer marks a release as fully applied (B07).** Before, it moved `version`/`revision` to the target, so the skipped merge files never showed up in a later plan.
+  - It now writes them to `boilerplate.pending` and leaves the version where it was.
+  - `version` and `upgrade --check` report `partial`. A full `upgrade --apply` brings the merge files in, clears `pending` and advances the lineage. Running it again is a no-op.
+  - New `--from X.Y.Z` on `upgrade --check|--plan|--apply` re-plans from an older release, to recover a lineage an earlier `--managed-only` run overstated.
+- **`fleet` no longer reports unknown as healthy (B19).**
+  - CI health is read from each sibling's own CI workflow (`ci_workflow` in `tools/siblings.json`) on the default branch's head commit. When release on merge made that head (no workflow runs on it), the check uses the head of the pull request it merged. Pages, CodeQL and dependency-graph runs never count.
+  - The states are `verified`, `failed`, `pending` and `unknown`.
+  - A sibling whose repository or status file cannot be read is `unavailable`.
+  - `--fail-on-drift` now also fails on `unavailable`, CI `failed`/`unknown`, and derived siblings that are `unverified` or `partial`.
+- `gh` output with non-ASCII text (commit messages) no longer crashes `fleet` on Windows: it is decoded as UTF-8.
 - **Generated projects pass their own test suite.** Four tests assumed the template's own identity: the registry, the self-version, the rename and the lineage. A fifth missed the files under the renamed package. Every new app failed these.
   - Manifest classification now maps `src/<package>/` back to the boilerplate's path (`boilerplate_upgrade.canonical_path`).
   - Template-only tests skip in a generated project, and project-specific assertions run there instead: identity, empty registry, recorded lineage, and the refusal of a second bootstrap.
@@ -48,6 +63,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tests/test_data_safety.py` (managed): hash-inventory and byte-comparison regressions for the cases above, all in disposable copies and fake home directories. The bootstrap cases skip in generated projects.
 
 ### Upgrade notes for derived projects
+- Run `python tools/boilerplate_upgrade.py version`.
+  - Projects bootstrapped before this release keep their lineage as it is (no `verified` key: trusted as before).
+  - If you ever ran `upgrade --apply --managed-only`, your recorded version may claim merge files you never received. Check with `upgrade --plan --from <the last version you fully merged>` and apply with `--from` if it lists merge files.
+- `tools/boilerplate_upgrade.py` is managed; the `upgrade` skill (both trees) explains the new `unverified` / `partial` states.
 - `upgrade --apply` brings the fixed `tools/security_audit.py`, `tools/install_harness_rules.py` and the new test as managed files.
 - `tools/bootstrap.py` is reference-only in a derived project, so nothing changes there.
 - `src/<package>/cli.py` is a merge file: review the `cmd_status` hunk (`read_project_status`, `_write_json_atomic`). Then run `python -m <package>.cli status` once, to confirm your `project-status.json` still validates (stage `00`–`05`, string fields).

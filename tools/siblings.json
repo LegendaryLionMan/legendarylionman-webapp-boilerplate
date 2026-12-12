@@ -10,7 +10,8 @@
       "branch": "main",
       "banner": "04. Documentation/header-banner.png",
       "homepage": "https://legendarylionman.github.io/pocket-fables/",
-      "summary": "Offline-capable multilingual children's storybook studio (PT-PT, EN, DE) with MiniMax illustrations, per-page narration, music and video, built into single-file HTML books."
+      "summary": "Offline-capable multilingual children's storybook studio (PT-PT, EN, DE) with MiniMax illustrations, per-page narration, music and video, built into single-file HTML books.",
+      "ci_workflow": "CI"
     },
     {
       "repo": "LegendaryLionMan/ia-leiloes",
@@ -20,7 +21,8 @@
       "branch": "main",
       "banner": "04. Documentation/header-banner.png",
       "homepage": "https://legendarylionman.github.io/ia-leiloes/",
-      "summary": "Portuguese real-estate auction dashboard with a map by municipality, search and filters, and a comparison with residential sale prices per m² (Leaflet + SQLite)."
+      "summary": "Portuguese real-estate auction dashboard with a map by municipality, search and filters, and a comparison with residential sale prices per m² (Leaflet + SQLite).",
+      "ci_workflow": "Verificar projeto"
     },
     {
       "repo": "LegendaryLionMan/grundkenntnistest-zurich",
@@ -29,7 +31,8 @@
       "branch": "main",
       "banner": "04. Documentation/header-banner.png",
       "homepage": "https://legendarylionman.github.io/grundkenntnistest-zurich/",
-      "summary": "Print-ready card game with all 350 questions of the Zurich naturalisation knowledge test, plus an installable offline quiz app (GitHub Pages and a single HTML file)."
+      "summary": "Print-ready card game with all 350 questions of the Zurich naturalisation knowledge test, plus an installable offline quiz app (GitHub Pages and a single HTML file).",
+      "ci_workflow": "CI"
     },
     {
       "repo": "LegendaryLionMan/sonic-sounds",
@@ -37,7 +40,8 @@
       "relation": "adopted",
       "branch": "master",
       "banner": "docs/header-banner.png",
-      "summary": "Local-first music-album design and production studio: 3-pane workspace, persistent cassette header player, 6 themes and a MiniMax mmx pipeline (Quart + SQLite + plain JS)."
+      "summary": "Local-first music-album design and production studio: 3-pane workspace, persistent cassette header player, 6 themes and a MiniMax mmx pipeline (Quart + SQLite + plain JS).",
+      "ci_workflow": "tests"
     }
   ]
 }
