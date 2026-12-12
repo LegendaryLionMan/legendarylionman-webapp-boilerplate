@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.1] - 2026-12-12
+
 ### Fixed
 - **`tools/bootstrap.py` can no longer lose work.**
   - It refuses to run on a checkout that is already initialized: `src/webapp_starter/` is missing, or `project-status.json` is not the template's. It also refuses when the new `src/<package>/` folder already exists. Before, a second run reset a stage-04 project to 00 and dropped its lineage, and an existing `src/<package>/` was deleted.
@@ -38,6 +40,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tools/bootstrap.py` is managed, so `upgrade --apply` replaces it, but it only runs once: in an initialized project it now refuses to run and changes nothing.
 - `src/<package>/cli.py` is a merge file: review the `cmd_status` hunk (`read_project_status`, `_write_json_atomic`). Then run `python -m <package>.cli status` once, to confirm your `project-status.json` still validates (stage `00`–`05`, string fields).
 - Scripts that parsed the audit's old `-> <snippet>` output must use `[rule] file:line` instead.
+
+### Pull requests
+- fix: data safety in bootstrap, status updates, harness rules and audit output (#9)
 
 ## [v1.1.0] - 2026-12-12
 
