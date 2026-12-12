@@ -36,6 +36,18 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Versions are bumped only by the release workflow
+        # Any harness, LLM or person: describe changes under CHANGELOG [Unreleased]; the
+        # version is bumped by .github/workflows/auto-release.yml after the merge. Only the
+        # workflow's own release/vX.Y.Z pull requests (github-actions[bot]) skip this.
+        if: >-
+          github.event_name == 'pull_request' &&
+          !(github.event.pull_request.user.login == 'github-actions[bot]' &&
+            startsWith(github.head_ref, 'release/v'))
+        shell: bash
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+          python tools/auto_release.py guard --base FETCH_HEAD
       - name: Install package with dev extras (pytest, Pillow, Playwright)
         run: |
           python -m pip install --upgrade pip

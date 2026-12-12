@@ -1,0 +1,58 @@
+{
+  "branch": "main",
+  "tag_prefix": "v",
+  "version_file": {
+    "path": "src/webapp_starter/__init__.py",
+    "pattern": "__version__ = \"{version}\""
+  },
+  "files": [
+    {
+      "path": "pyproject.toml",
+      "pattern": "version = \"{version}\""
+    },
+    {
+      "path": "tools/branding.json",
+      "pattern": "\"version\": \"{version}\""
+    },
+    {
+      "path": "site/index.html",
+      "pattern": "<span class=\"brand-meta\">v{version} · "
+    },
+    {
+      "path": "README.md",
+      "pattern": "releases/tag/v{version}\""
+    },
+    {
+      "path": "README.md",
+      "pattern": "badge/release-v{version}-"
+    },
+    {
+      "path": "README.md",
+      "pattern": "alt=\"Release v{version}\""
+    },
+    {
+      "path": "README.md",
+      "pattern": "**[`v{version}`]"
+    },
+    {
+      "path": "README.md",
+      "pattern": "releases/tag/v{version})"
+    }
+  ],
+  "changelog": {
+    "path": "CHANGELOG.md",
+    "unreleased": "## [Unreleased]",
+    "heading": "## [v{version}] - {date}"
+  },
+  "setup": "pip install -e . pytest",
+  "verify": "python -m pytest tests/test_project_hygiene.py tests/test_auto_release.py -q",
+  "check_workflows": [
+    "ci.yml"
+  ],
+  "publish": [
+    {
+      "workflow": "release.yml",
+      "ref": "tag"
+    }
+  ]
+}
