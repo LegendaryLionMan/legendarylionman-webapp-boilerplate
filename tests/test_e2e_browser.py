@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import functools
+import re
+import shutil
 import socketserver
 import threading
 from pathlib import Path
@@ -22,28 +24,49 @@ class _QuietHandler(_LocalStaticHandler):
         return
 
 
+def _site_variant(dest: Path, mmx_enabled: bool) -> Path:
+    """A copy of site/ with the MiniMax switch set as `bootstrap --without-mmx` would set it."""
+    shutil.copytree(SITE_DIR, dest)
+    index = dest / "index.html"
+    html = index.read_text(encoding="utf-8")
+    flag = "true" if mmx_enabled else "false"
+    index.write_text(re.sub(r'data-mmx-enabled="(?:true|false)"', f'data-mmx-enabled="{flag}"', html, count=1), encoding="utf-8")
+    return dest
+
+
 @pytest.fixture(scope="module")
-def servers():
+def servers(tmp_path_factory: pytest.TempPathFactory):
     bundle_path = build_standalone_html(SITE_DIR, DIST_DIR / "webapp-starter-standalone.html")
-
-    site_httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(SITE_DIR)))
-    dist_httpd = socketserver.TCPServer(
-        ("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(bundle_path.parent))
-    )
-
-    for srv in (site_httpd, dist_httpd):
+    variants = tmp_path_factory.mktemp("site-variants")
+    directories = {
+        "site": SITE_DIR,
+        "ai": _site_variant(variants / "ai", True),
+        "plain": _site_variant(variants / "plain", False),
+        "dist": bundle_path.parent,
+    }
+    httpds = {
+        key: socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(path)))
+        for key, path in directories.items()
+    }
+    for srv in httpds.values():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+    def url(key: str, name: str = "index.html") -> str:
+        return f"http://127.0.0.1:{httpds[key].server_address[1]}/{name}"
+
     yield {
-        "site_url": f"http://127.0.0.1:{site_httpd.server_address[1]}/index.html",
-        "bundle_url": f"http://127.0.0.1:{dist_httpd.server_address[1]}/{bundle_path.name}",
+        "site_url": url("site"),
+        "ai_url": url("ai"),
+        "plain_url": url("plain"),
+        "bundle_url": url("dist", bundle_path.name),
     }
 
-    site_httpd.shutdown()
-    dist_httpd.shutdown()
+    for srv in httpds.values():
+        srv.shutdown()
 
 
 @pytest.mark.browser
+@pytest.mark.parametrize("mode", ["ai", "plain"])
 @pytest.mark.parametrize(
     "label,width,height,expect_dock,expect_rail,expect_docked_inspector",
     [
@@ -57,6 +80,7 @@ def servers():
 )
 def test_cross_device_layout_and_interactions(
     servers: dict[str, str],
+    mode: str,
     label: str,
     width: int,
     height: int,
@@ -72,8 +96,10 @@ def test_cross_device_layout_and_interactions(
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
 
-        page.goto(servers["site_url"], wait_until="load")
+        page.goto(servers[f"{mode}_url"], wait_until="load")
         page.wait_for_timeout(150)
+        label = f"{label}-{mode}"
+        assert page.evaluate("document.documentElement.getAttribute('data-mmx-enabled')") == ("true" if mode == "ai" else "false")
 
         # 1. Zero horizontal overflow
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
@@ -113,19 +139,35 @@ def test_cross_device_layout_and_interactions(
         page.reload(wait_until="load")
         assert page.evaluate("document.documentElement.getAttribute('data-theme')") == "daylight-slate"
 
-        # 5. View navigation & modality selector
-        if expect_dock:
-            page.click('.mobile-dock [data-view="models"]')
+        # 5. View navigation (+ the modality selector when MiniMax is enabled)
+        nav = ".mobile-dock" if expect_dock else ".header-tabs"
+        if mode == "ai":
+            page.click(f'{nav} [data-view="models"]')
+            assert page.locator("#view-models").is_visible()
+            page.click(f'{nav} [data-view="workspace"]')
+            page.click('[data-modality="video"]')
+            assert "MiniMax-H3" in page.locator("#sandbox-command").text_content()
         else:
-            page.click('#top-tab-models')
-        assert page.locator("#view-models").is_visible()
-
-        if expect_dock:
-            page.click('.mobile-dock [data-view="workspace"]')
-        else:
-            page.click('#top-tab-workspace')
-        page.click('[data-modality="video"]')
-        assert "MiniMax-H3" in page.locator("#sandbox-command").text_content()
+            # Every AI-only element is gone from layout, so neither pointer nor keyboard reaches it.
+            rendered = page.evaluate(
+                "[...document.querySelectorAll('.mmx-feature')].filter(el => el.getClientRects().length > 0).length"
+            )
+            assert rendered == 0, f"{label}: {rendered} AI-only elements are still rendered"
+            page.keyboard.press("2")  # the Models shortcut does nothing without MiniMax
+            assert not page.locator("#view-models").is_visible()
+            assert page.locator("#view-workspace").is_visible()
+            reached = []
+            page.locator("body").focus()
+            for _ in range(40):  # real Tab presses through the whole page
+                page.keyboard.press("Tab")
+                hit = page.evaluate("(document.activeElement && document.activeElement.closest('.mmx-feature')) ? (document.activeElement.id || document.activeElement.className) : null")
+                if hit:
+                    reached.append(hit)
+            assert reached == [], f"{label}: keyboard focus reached AI-only controls: {reached}"
+        page.click(f'{nav} [data-view="offline"]')
+        assert page.locator("#view-offline").is_visible()
+        page.click(f'{nav} [data-view="workspace"]')
+        assert page.locator("#view-workspace").is_visible()
 
         # 6. Desktop rail collapse + keyboard shortcuts modal
         if expect_rail:

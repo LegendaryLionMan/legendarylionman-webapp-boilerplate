@@ -85,3 +85,87 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run multi-viewport, PWA installability & offline-bundle E2E tests
         run: python -m pytest tests/test_e2e_browser.py -q -m browser
+
+  generated:
+    # Bootstraps fresh projects from this checkout and runs their own full suite, so the
+    # template never ships something that only works before `tools/bootstrap.py`.
+    # In a project created from the boilerplate (kind "project") every step is skipped.
+    name: generated app (${{ matrix.label }}, py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: studio
+            python: "3.13"
+            name: Harbor studio
+            slug: harbor-studio
+            package: harbor_studio
+            flags: ""
+          - label: plain without MiniMax
+            python: "3.11"
+            name: Harbor plain
+            slug: harbor-plain
+            package: harbor_plain
+            flags: --without-mmx
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Is this the boilerplate itself?
+        id: kind
+        run: echo "template=$(python -c "import json; print(str(json.load(open('project-status.json'))['kind'] == 'template').lower())")" >> "$GITHUB_OUTPUT"
+      - name: Bootstrap a fresh copy and record its final Git index
+        if: steps.kind.outputs.template == 'true'
+        env:
+          APP_NAME: ${{ matrix.name }}
+          APP_SLUG: ${{ matrix.slug }}
+          FLAGS: ${{ matrix.flags }}
+        run: |
+          app="$RUNNER_TEMP/app"
+          mkdir -p "$app"
+          git archive HEAD | tar -x -C "$app"
+          cd "$app"
+          python tools/bootstrap.py --name "$APP_NAME" --slug "$APP_SLUG" $FLAGS
+          git init -q
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qm "bootstrap $APP_SLUG"
+      - name: Install the generated package (editable) with Playwright Chromium
+        if: steps.kind.outputs.template == 'true'
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          python -m playwright install --with-deps chromium
+          # Imports resolve to the generated package, never to the template's.
+          python -c "import pathlib, ${{ matrix.package }} as m; assert pathlib.Path(m.__file__).resolve().is_relative_to(pathlib.Path.cwd().resolve()), m.__file__"
+          ! python -c "import webapp""_starter" 2>/dev/null
+      - name: CLI, lineage, registry and audit of the generated app
+        if: steps.kind.outputs.template == 'true'
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          python -m ${{ matrix.package }}.cli status
+          python -m ${{ matrix.package }}.cli doctor
+          python -m ${{ matrix.package }}.cli models
+          python -m ${{ matrix.package }}.cli build
+          ${{ matrix.slug }} doctor > /dev/null  # the console script
+          python tools/boilerplate_upgrade.py version --offline
+          python tools/boilerplate_upgrade.py registry --check
+          python tools/security_audit.py
+      - name: Full test suite of the generated app (unit + browser)
+        if: steps.kind.outputs.template == 'true'
+        working-directory: ${{ runner.temp }}/app
+        run: python -m pytest tests/ -q
+      - name: Six QA screenshots of the generated app
+        if: steps.kind.outputs.template == 'true'
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          python tools/qa_capture.py
+          test "$(ls qa_screenshots/*.png | wc -l)" -eq 6

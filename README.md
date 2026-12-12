@@ -1,3 +1,4 @@
+<!-- project-intro:start (tools/bootstrap.py rewrites this block for the new project) -->
 <p align="center">
   <img src="04.%20Documentation/header-banner.png" alt="WebApp Boilerplate — Cross-Device Web App & Optional Multimodal AI Studio Template" width="100%">
 </p>
@@ -7,6 +8,7 @@
 <p align="center">
   A reusable, production-grade <strong>GitHub Template Repository</strong> for <strong>Mobile, Tablet, and Desktop 3-Pane</strong> zero-build web apps and optional <strong>MiniMax <code>mmx 1.0.31+</code></strong> multimodal studios — engineered to stay spotless across local PCs, cloud sessions, and every AI coding harness (Gemini/Antigravity, Claude Code, Codex, VS Code GitHub Copilot, Kilo Code, OpenCode, Hermes, and MiniMax).
 </p>
+<!-- project-intro:end -->
 
 <p align="center">
   <a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-f0c53c?style=for-the-badge" alt="Release v1.1.0"></a>
@@ -46,6 +48,7 @@ Every app instantiated from this template adapts cleanly from compact phones (`3
 
 ## Quick Start
 
+<!-- template-onboarding:start (tools/bootstrap.py rewrites this block for the new project) -->
 ### 1. Create a New App from This Template
 
 Click **Use this template** on GitHub (or run `gh repo create my-studio --template LegendaryLionMan/legendarylionman-webapp-boilerplate --clone`), then initialize it in one command:
@@ -63,6 +66,7 @@ pip install -e ".[dev]"
 ```
 
 Then, once on GitHub, protect the default branch and add the **`RELEASE_TOKEN`** repository secret so every merged pull request is released automatically — step by step in [`05. Go-Live/RELEASE.md` § 0](05.%20Go-Live/RELEASE.md#0-one-time-github-setup-new-repository).
+<!-- template-onboarding:end -->
 
 ### 2. Develop, Bundle & Verify Locally
 

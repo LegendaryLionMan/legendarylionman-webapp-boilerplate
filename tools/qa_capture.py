@@ -6,6 +6,10 @@ Offline HTML Bundle (1280x800), asserting:
   - 0 console errors & 0 uncaught page errors
   - 0px horizontal overflow
   - >= 44x44px tap targets on visible primary buttons
+
+Apps bootstrapped ``--without-mmx`` (``data-mmx-enabled="false"``) have no MiniMax views:
+shot 5 keeps the workspace as it is and shot 6 shows the Offline view instead of Models.
+Screenshots wait for transient toasts (theme notices) to clear.
 """
 from __future__ import annotations
 
@@ -64,6 +68,16 @@ def _assert_layout_hygiene(page: Page, label: str) -> None:
     assert not undersized, f"{label}: undersized tap targets (<44px): {undersized}"
 
 
+def _mmx_enabled(page: Page) -> bool:
+    return page.evaluate("document.documentElement.getAttribute('data-mmx-enabled') !== 'false'")
+
+
+def _settle(page: Page) -> None:
+    """Wait until no toast covers the page, then for layout to settle."""
+    page.wait_for_selector("#toast", state="hidden", timeout=10000)
+    page.wait_for_timeout(150)
+
+
 def capture_all() -> int:
     QA_SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
     bundle_path = build_standalone_html(SITE_DIR, DIST_DIR / "webapp-starter-standalone.html")
@@ -97,8 +111,8 @@ def capture_all() -> int:
 
             # 2. Mobile (390x844 @ 2x) — Daylight Slate Light Theme
             page.click("#theme-toggle-btn")
-            page.wait_for_timeout(200)
             assert page.evaluate("document.documentElement.getAttribute('data-theme')") == "daylight-slate"
+            _settle(page)
             _assert_layout_hygiene(page, "mobile-light")
             page.screenshot(path=str(QA_SCREENSHOTS_DIR / "02_mobile_light.png"))
             ctx.close()
@@ -119,7 +133,7 @@ def capture_all() -> int:
             _wire_errors(page, "tablet-landscape")
             page.goto(site_url, wait_until="load")
             page.click('[data-set-theme="tokyo-night"]')
-            page.wait_for_timeout(250)
+            _settle(page)
             _assert_layout_hygiene(page, "tablet-landscape")
             page.screenshot(path=str(QA_SCREENSHOTS_DIR / "04_tablet_landscape.png"))
             ctx.close()
@@ -129,8 +143,9 @@ def capture_all() -> int:
             page = ctx.new_page()
             _wire_errors(page, "desktop-3pane")
             page.goto(site_url, wait_until="load")
-            page.click('[data-modality="image"]')
-            page.wait_for_timeout(250)
+            if _mmx_enabled(page):
+                page.click('[data-modality="image"]')
+            _settle(page)
             _assert_layout_hygiene(page, "desktop-3pane")
             page.screenshot(path=str(QA_SCREENSHOTS_DIR / "05_desktop_3pane.png"))
             ctx.close()
@@ -140,8 +155,8 @@ def capture_all() -> int:
             page = ctx.new_page()
             _wire_errors(page, "desktop-offline")
             page.goto(bundle_url, wait_until="load")
-            page.click("#top-tab-models")
-            page.wait_for_timeout(250)
+            page.click("#top-tab-models" if _mmx_enabled(page) else "#top-tab-offline")
+            _settle(page)
             _assert_layout_hygiene(page, "desktop-offline")
             page.screenshot(path=str(QA_SCREENSHOTS_DIR / "06_desktop_models_offline.png"))
             ctx.close()

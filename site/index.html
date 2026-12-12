@@ -166,7 +166,7 @@
             <p class="eyebrow">MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC</p>
             <h1>Build fast, offline-capable web studios that stay clean across every device.</h1>
             <p class="lead">
-              A production-ready Python + plain HTML/CSS/JS starter engineered for phones, portrait &amp; landscape tablets, and wide desktop screens — with optional MiniMax <code>mmx 1.0.31+</code> multimodality whenever your app needs AI.
+              A production-ready Python + plain HTML/CSS/JS starter engineered for phones, portrait &amp; landscape tablets, and wide desktop screens<span class="mmx-feature"> — with optional MiniMax <code>mmx 1.0.31+</code> multimodality whenever your app needs AI</span>.
             </p>
             <div class="hero-badges">
               <span class="pill pill-gold">0px Overflow</span>
@@ -188,9 +188,13 @@
               <span class="metric-value">3 Themes</span>
               <span class="metric-label">Zero-FOUC CSS</span>
             </div>
-            <div class="metric-tile">
+            <div class="metric-tile mmx-feature">
               <span class="metric-value">Optional</span>
               <span class="metric-label">MiniMax mmx</span>
+            </div>
+            <div class="metric-tile mmx-off-feature">
+              <span class="metric-value">Installable</span>
+              <span class="metric-label">Offline-Ready App</span>
             </div>
           </div>
         </article>
@@ -209,12 +213,14 @@
               Persisted locally in <code>localStorage</code> with zero backend required. Replace or extend this card with your app's primary workflow.
             </p>
             <ul class="checklist" id="starter-checklist">
+              <!-- template-only:start (tools/bootstrap.py removes this block from new projects) -->
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="bootstrap">
                   <span>Run <code>python tools/bootstrap.py --name ... --slug ...</code></span>
                 </label>
               </li>
+              <!-- template-only:end -->
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="banner">
@@ -236,7 +242,9 @@
             </ul>
             <div class="card-footer-row">
               <button id="reset-checklist-btn" class="secondary-btn" type="button">Reset Checklist</button>
+              <!-- template-only:start -->
               <button id="copy-bootstrap-btn" class="primary-btn" type="button">Copy Bootstrap CLI</button>
+              <!-- template-only:end -->
             </div>
           </article>
 
@@ -419,7 +427,7 @@
       <div class="inspector-card">
         <p class="eyebrow">KEYBOARD SHORTCUTS</p>
         <ul class="shortcut-mini">
-          <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Switch studio view</li>
+          <li><kbd>1</kbd> <kbd class="mmx-feature">2</kbd> <kbd>3</kbd> Switch studio view</li>
           <li><kbd>T</kbd> Cycle curated themes</li>
           <li><kbd>[</kbd> Toggle desktop sidebar</li>
           <li><kbd>?</kbd> Full shortcuts guide</li>
@@ -465,7 +473,8 @@
         <button id="shortcuts-close-btn" class="icon-btn" type="button" aria-label="Close shortcuts dialog">×</button>
       </div>
       <dl class="kv-list">
-        <div class="kv-row"><dt><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd>Switch Workspace / Models / Offline views</dd></div>
+        <div class="kv-row mmx-feature"><dt><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd>Switch Workspace / Models / Offline views</dd></div>
+        <div class="kv-row mmx-off-feature"><dt><kbd>1</kbd> / <kbd>3</kbd></dt><dd>Switch Workspace / Offline views</dd></div>
         <div class="kv-row"><dt><kbd>T</kbd></dt><dd>Cycle themes (Midnight Gold → Daylight Slate → Tokyo Night)</dd></div>
         <div class="kv-row"><dt><kbd>[</kbd></dt><dd>Collapse / expand desktop navigation rail</dd></div>
         <div class="kv-row"><dt><kbd>?</kbd></dt><dd>Open this shortcuts cheatsheet</dd></div>

@@ -149,6 +149,41 @@ def _is_upstream_reference(rel_posix: str, patterns: list[str]) -> bool:
 
 _SIBLINGS_SECTION_RE = re.compile(r"## Built with This Boilerplate\n.*?<!-- siblings:end -->.*?\n---\n\n", re.DOTALL)
 _SIBLINGS_NAV_RE = re.compile(r'[ \t]*<a href="#built-with-this-boilerplate">[^<]*</a> ·\n')
+_TEMPLATE_ONLY_RE = re.compile(r"[ \t]*<!-- template-only:start[^>]*-->.*?<!-- template-only:end -->[ \t]*\r?\n", re.DOTALL)
+_BRAND_VERSION_RE = re.compile(r'(<span class="brand-meta">v)\d+\.\d+\.\d+')
+_META_DESCRIPTION_RE = re.compile(r'(<meta name="description" content=")[^"]*(")')
+
+
+def _replace_block(text: str, marker: str, body: str) -> str:
+    """Replace ``<!-- marker:start ... -->`` .. ``<!-- marker:end -->`` (markers included) with ``body``."""
+    pattern = re.compile(rf"<!-- {marker}:start[^>]*-->.*?<!-- {marker}:end -->", re.DOTALL)
+    return pattern.sub(lambda _m: body, text, count=1)
+
+
+def project_readme_intro(name: str, description: str) -> str:
+    safe_name, safe_description = html.escape(name), html.escape(description)
+    return (
+        f'<p align="center">\n  <img src="04.%20Documentation/header-banner.png" alt="{safe_name}" width="100%">\n</p>\n\n'
+        f'<h1 align="center">{safe_name}</h1>\n\n'
+        f'<p align="center">\n  {safe_description}<br>\n'
+        f'  Built with the <a href="https://github.com/{UPSTREAM_REPO}">LegendaryLionMan WebApp Boilerplate</a>.\n</p>'
+    )
+
+
+def project_readme_onboarding(slug: str) -> str:
+    return (
+        "### 1. Set Up This Project\n\n"
+        "```powershell\n"
+        "# Install the editable package + QA tooling (Python 3.11+)\n"
+        'pip install -e ".[dev]"\n'
+        "```\n\n"
+        f"`{slug}` was initialized from the [LegendaryLionMan WebApp Boilerplate](https://github.com/{UPSTREAM_REPO}); "
+        "upstream fixes arrive with `python tools/boilerplate_upgrade.py upgrade --check` (see "
+        "[Boilerplate Lineage & Upgrades](#boilerplate-lineage--upgrades)).\n\n"
+        "Once on GitHub, protect the default branch and add the **`RELEASE_TOKEN`** repository secret so every "
+        "merged pull request is released automatically — step by step in "
+        "[`05. Go-Live/RELEASE.md` § 0](05.%20Go-Live/RELEASE.md#0-one-time-github-setup-new-repository)."
+    )
 
 
 def split_banner_title(name: str) -> tuple[str, str]:
@@ -338,7 +373,10 @@ def bootstrap_repo(
         elif target_rel == f"src/{pkg}/__init__.py":
             updated = re.sub(r'^__version__\s*=\s*"[^"]+"', lambda _m: f'__version__ = "{version}"', updated, flags=re.MULTILINE)
         elif rel_posix == "site/index.html":
-            updated = re.sub(r"v\d+\.\d+\.\d+", lambda _m: f"v{version}", updated)
+            # Only the version pill (tools/release.json bumps the same field later).
+            updated = _BRAND_VERSION_RE.sub(lambda m: f"{m.group(1)}{version}", updated)
+            updated = _META_DESCRIPTION_RE.sub(lambda m: m.group(1) + html.escape(description, quote=True) + m.group(2), updated)
+            updated = _TEMPLATE_ONLY_RE.sub("", updated)
             if without_mmx:
                 updated = updated.replace('data-mmx-enabled="true"', 'data-mmx-enabled="false"')
         elif rel_posix == "site/manifest.webmanifest":
@@ -355,6 +393,9 @@ def bootstrap_repo(
             # The sibling showcase belongs to the boilerplate, not to the new project.
             updated = _SIBLINGS_SECTION_RE.sub("", updated)
             updated = _SIBLINGS_NAV_RE.sub("", updated)
+            # Project identity and onboarding instead of the template's own (the upstream link stays canonical).
+            updated = _replace_block(updated, "project-intro", project_readme_intro(name, description))
+            updated = _replace_block(updated, "template-onboarding", project_readme_onboarding(clean_slug))
 
         if updated != original:
             stage(target_rel, updated)
@@ -473,6 +514,7 @@ def bootstrap_repo(
             f"All notable changes to **{name}** are documented in this file.\n\n"
             f"The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), "
             f"and this project adheres to [Semantic Versioning](https://semver.org/).\n\n"
+            f"## [Unreleased]\n\n"
             f"## [v{version}] - {today}\n\n"
             f"### Added\n"
             f"- Initialized **{name}** (`{clean_slug}`) from `legendarylionman-webapp-boilerplate`.\n"

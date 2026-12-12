@@ -149,3 +149,13 @@ def _event(ref="release/v1.2.4", title="release: v1.2.4", fork=False):
 )
 def test_guard_lets_only_the_release_pull_request_through(event, base, head, allowed):
     assert ar.release_pr_of(event, {"tag_prefix": "v"}, base, head) is allowed
+
+
+def test_last_release_tag_ignores_inherited_boilerplate_tags():
+    tags = ["v1.0.0", "v1.0.1", "v1.1.0", "v0.1.0", "v0.1.1", "not-a-version", "v0.2.0-rc1"]
+    # A project at 0.1.1 that was cloned from the boilerplate (with its v1.x tags).
+    assert ar.last_release_tag(tags, "0.1.1") == "v0.1.1"
+    assert ar.last_release_tag(tags, "0.1.0") == "v0.1.0"
+    assert ar.last_release_tag(["v1.0.0", "v1.1.0"], "0.1.0") is None  # first release of the project
+    assert ar.last_release_tag([], "1.0.0") is None
+    assert ar.last_release_tag(["rel-2.0.0", "rel-1.0.0"], "2.0.0", prefix="rel-") == "rel-2.0.0"
