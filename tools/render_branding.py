@@ -65,7 +65,9 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     width: 1120px;
     height: 360px;
     overflow: hidden;
-    background: #070b16;
+    /* Transparent page: only the rounded .banner card is painted, so the PNG
+       stays see-through outside its corners on GitHub light & dark themes. */
+    background: transparent;
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     color: #f8fafc;
   }}
@@ -432,7 +434,8 @@ def render_banner(
         page = browser.new_page(viewport={"width": 1120, "height": 360}, device_scale_factor=2)
         page.set_content(html_content, wait_until="load")
         page.wait_for_timeout(150)
-        page.screenshot(path=str(out_path))
+        # omit_background keeps the alpha channel outside the rounded corners.
+        page.screenshot(path=str(out_path), omit_background=True)
         browser.close()
     return out_path
 

@@ -4,6 +4,17 @@ All notable changes to **WebApp Starter** (`legendarylionman-webapp-boilerplate`
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `tools/render_branding.py` painted the page dark behind the rounded banner card and saved an opaque PNG, so `header-banner.png` showed black wedges outside its corners on GitHub's light theme. The page background is now transparent and the screenshot uses `omit_background=True`; the banner was re-rendered.
+
+### Added
+- `tests/test_project_hygiene.py::test_header_banner_corners_are_transparent` (skips when Pillow isn't installed).
+
+### Upgrade notes for derived projects
+- Apply the same two-line change to your `tools/render_branding.py` (`background: transparent` on `html, body` and `omit_background=True` on `page.screenshot`), then re-run `python tools/render_branding.py`.
+
 ## [v1.0.1] - 2026-12-09
 
 ### Added
