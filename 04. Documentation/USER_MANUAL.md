@@ -63,7 +63,17 @@ python -m webapp_starter.cli build
 
 # Re-render 04. Documentation/header-banner.png after editing tools/branding.json
 python tools/render_branding.py
+
+# Re-render the PWA icons in site/icons/ after changing the brand mark in site/index.html
+python tools/render_icons.py --accent "#f0c53c"
 ```
+
+### Installing the App (PWA)
+
+Once `site/` is deployed over HTTPS (or served locally with `python -m webapp_starter.cli serve`), Chrome and Edge offer **Install app** / **Add to Home screen**, and iOS Safari offers **Add to Home Screen**. `site/sw.js` precaches the shell, so the installed app also opens without a connection.
+
+- Raise `CACHE` in `site/sw.js` after changing shell files, so installed copies fetch the new version.
+- `tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest`; the icons keep the template brand mark until you re-run `tools/render_icons.py`.
 
 ---
 

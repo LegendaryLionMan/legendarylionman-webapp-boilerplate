@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-import http.server
 import socketserver
 import threading
 from pathlib import Path
@@ -12,10 +11,13 @@ import pytest
 sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 
 from webapp_starter.bundler import build_standalone_html
+from webapp_starter.cli import _LocalStaticHandler
 from webapp_starter.paths import DIST_DIR, SITE_DIR
 
 
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+class _QuietHandler(_LocalStaticHandler):
+    """The dev server of `cli serve` (correct .webmanifest MIME), without request logging."""
+
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
 
@@ -137,6 +139,49 @@ def test_cross_device_layout_and_interactions(
             assert not page.locator("#shortcuts-modal").is_visible()
 
         assert errors == [], f"{label}: console/page errors: {errors}"
+        ctx.close()
+        browser.close()
+
+
+@pytest.mark.browser
+def test_site_is_installable_and_works_offline(servers: dict[str, str]):
+    errors: list[str] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
+
+        page.goto(servers["site_url"], wait_until="load")
+        assert page.locator('link[rel="manifest"]').get_attribute("href") == "manifest.webmanifest"
+
+        # Chromium parses the manifest without errors.
+        cdp = ctx.new_cdp_session(page)
+        manifest_info = cdp.send("Page.getAppManifest")
+        assert manifest_info.get("errors") == [], f"manifest errors: {manifest_info.get('errors')}"
+
+        # The service worker installs, activates and takes control of the page.
+        page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=15000)
+        state = page.evaluate("async () => (await navigator.serviceWorker.getRegistration()).active.state")
+        assert state == "activated"
+
+        cached = page.evaluate(
+            "async () => { const key = (await caches.keys())[0]; return (await (await caches.open(key)).keys()).length; }"
+        )
+        assert cached >= 9, f"expected the precached shell in the cache, got {cached} entries"
+
+        # Chromium accepts the app as installable (manifest, icons, service worker, secure context).
+        installability = cdp.send("Page.getInstallabilityErrors")
+        assert installability.get("installabilityErrors") == [], f"installability errors: {installability}"
+
+        # Without a connection the shell still loads from the service worker cache.
+        ctx.set_offline(True)
+        page.reload(wait_until="load")
+        assert page.locator("#studio-shell").is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
+        assert errors == [], f"console/page errors: {errors}"
+
         ctx.close()
         browser.close()
 

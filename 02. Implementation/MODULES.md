@@ -8,6 +8,7 @@ The portable Python core (`paths.py`, `bundler.py`, `cli.py`) and zero-build cro
 | **Autonomous Offline Bundler** | Core (default) | [`src/webapp_starter/bundler.py`](../src/webapp_starter/bundler.py) | `python -m webapp_starter.cli build` |
 | **Cross-Device 3-Pane Web UI** | Core (default) | [`site/`](../site/) | `python -m pytest tests/test_e2e_browser.py -q` and `python tools/qa_capture.py` |
 | **MiniMax `mmx 1.0.31+` Multimodal AI** | Optional (opt-in / `--without-mmx` to hide UI) | [`src/webapp_starter/mmx.py`](../src/webapp_starter/mmx.py) | `python -m pytest tests/test_mmx.py -q` and `python -m webapp_starter.cli doctor --require-mmx` |
+| **Installable PWA (Manifest, Service Worker & Icons)** | Core (default) | [`site/manifest.webmanifest`](../site/manifest.webmanifest), [`site/sw.js`](../site/sw.js), [`site/icons/`](../site/icons/), [`tools/render_icons.py`](../tools/render_icons.py) | `python tools/render_icons.py` and `python -m pytest tests/test_e2e_browser.py -q` |
 | **Branding Banner Renderer** | Optional tooling | [`tools/render_branding.py`](../tools/render_branding.py), [`tools/branding.json`](../tools/branding.json) | `python tools/render_branding.py` |
 | **Global Harness Rules Sync** | Optional tooling | [`tools/install_harness_rules.py`](../tools/install_harness_rules.py) | `python tools/install_harness_rules.py --check` |
 

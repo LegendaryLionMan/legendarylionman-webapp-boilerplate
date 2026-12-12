@@ -23,6 +23,11 @@
       }
     })();
   </script>
+  <!-- PWA-BEGIN: installable web app; the offline bundle strips this block -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- PWA-END -->
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -476,5 +481,14 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="app.js"></script>
+  <!-- PWA-BEGIN: service worker registration; the offline bundle strips this block -->
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
+  <!-- PWA-END -->
 </body>
 </html>

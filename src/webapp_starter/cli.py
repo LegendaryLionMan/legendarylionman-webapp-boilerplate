@@ -2,7 +2,7 @@
 
 Commands:
   - status  : Read or update project-status.json (00-05 lifecycle stage & focus)
-  - doctor  : Verify Python, portable paths, site/ health, and optional MiniMax mmx 1.0.31+
+  - doctor  : Verify Python, portable paths, site/ health, PWA files, and optional MiniMax mmx 1.0.31+
   - models  : Print pinned MiniMax M4 / H3 / Speech 2.8 HD / ASR 1.0 / VLM / Music 3.0 matrix
   - build   : Bundle site/ into a single autonomous offline HTML file in dist/
   - serve   : Start a local-first HTTP server strictly bound to 127.0.0.1
@@ -33,6 +33,7 @@ class _LocalStaticHandler(http.server.SimpleHTTPRequestHandler):
         ".html": "text/html; charset=utf-8",
         ".svg": "image/svg+xml",
         ".json": "application/json; charset=utf-8",
+        ".webmanifest": "application/manifest+json; charset=utf-8",
     }
 
     def end_headers(self) -> None:
@@ -86,6 +87,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     site_ok = (SITE_DIR / "index.html").is_file()
+    pwa_ok = (SITE_DIR / "manifest.webmanifest").is_file() and (SITE_DIR / "sw.js").is_file()
     mmx_info = mmx_doctor()
     payload = {
         "app": APP_NAME,
@@ -100,6 +102,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         },
         "project_status": _load_project_status(),
         "site_ready": site_ok,
+        "pwa_ready": pwa_ok,
         "mmx": mmx_info,
     }
     print(json.dumps(payload, indent=2, ensure_ascii=False))

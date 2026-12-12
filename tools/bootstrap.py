@@ -1,9 +1,10 @@
 """tools/bootstrap.py — One-command initializer for new apps created from this boilerplate.
 
 Renames the Python package (``src/webapp_starter`` -> ``src/<pkg>``), updates
-project metadata, environment variable prefixes, site title, branding config,
-tests, docs, and agent skills cleanly. Supports ``--without-mmx`` for non-AI
-web apps and ``--render-banner`` to regenerate ``04. Documentation/header-banner.png``.
+project metadata, environment variable prefixes, site title, web app manifest,
+branding config, tests, docs, and agent skills cleanly. Supports ``--without-mmx``
+for non-AI web apps and ``--render-banner`` to regenerate
+``04. Documentation/header-banner.png``.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SLUG_RE = re.compile(r"^[a-z][a-z0-9-]{1,48}$")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "dist", "node_modules", "qa_screenshots"}
 TEXT_EXTENSIONS = {
-    ".py", ".html", ".css", ".js", ".json", ".toml", ".md", ".yml", ".yaml", ".txt", ".cfg",
+    ".py", ".html", ".css", ".js", ".json", ".webmanifest", ".toml", ".md", ".yml", ".yaml", ".txt", ".cfg",
 }
 
 
@@ -36,6 +37,15 @@ def validate_slug(slug: str) -> str:
 
 def slug_to_package(slug: str) -> str:
     return slug.replace("-", "_")
+
+
+def compact_short_name(name: str) -> str:
+    """Return a home-screen label of at most 12 characters for the web app manifest."""
+    cleaned = name.strip()
+    if len(cleaned) <= 12:
+        return cleaned
+    first_word = cleaned.split()[0]
+    return first_word if len(first_word) <= 12 else cleaned[:12]
 
 
 def split_banner_title(name: str) -> tuple[str, str]:
@@ -120,6 +130,12 @@ def bootstrap_repo(
             updated = re.sub(r"v\d+\.\d+\.\d+", f"v{version}", updated)
             if without_mmx:
                 updated = updated.replace('data-mmx-enabled="true"', 'data-mmx-enabled="false"')
+        elif rel.as_posix() == "site/manifest.webmanifest":
+            manifest = json.loads(updated)
+            manifest["name"] = name.strip()
+            manifest["short_name"] = compact_short_name(name)
+            manifest["description"] = description.strip()
+            updated = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         elif rel.as_posix() == "README.md":
             updated = re.sub(r"release-v\d+\.\d+\.\d+", f"release-v{version}", updated)
             updated = re.sub(r"/releases/tag/v\d+\.\d+\.\d+", f"/releases/tag/v{version}", updated)

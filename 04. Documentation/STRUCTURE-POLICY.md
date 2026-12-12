@@ -37,8 +37,8 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
 │   └── ISSUE_TEMPLATE/             # Structured bug & feature templates
 │
 ├── src/<package>/                  # Production Python code (paths, bundler, cli, optional mmx)
-├── site/                           # Zero-build frontend (index.html, styles.css, app.js)
-├── tools/                          # Repo automation (bootstrap, branding, qa, security, harness)
+├── site/                           # Zero-build frontend (index.html, styles.css, app.js, manifest.webmanifest, sw.js, icons/)
+├── tools/                          # Repo automation (bootstrap, branding, icons, qa, security, harness)
 ├── tests/                          # Automated pytest unit, hygiene & Playwright E2E suite
 ├── qa_screenshots/                 # Deterministic Playwright captures referenced in README.md
 └── dist/                           # (gitignored) Generated standalone offline HTML builds

@@ -28,7 +28,7 @@
 
 ## Cross-Device Preview
 
-Every app instantiated from this template adapts cleanly from compact phones (`360–430 px`) and portrait/landscape tablets (`768–1024 px`) to wide **3-pane desktop studios (`1280–1440 px+`)**, with **0px horizontal overflow**, **≥ 44×44 px tap targets**, **3 curated zero-FOUC themes**, keyboard shortcuts (`1`/`2`/`3`, `T`, `[`, `?`, `Esc`), and an optional **single-file autonomous offline HTML bundle**:
+Every app instantiated from this template adapts cleanly from compact phones (`360–430 px`) and portrait/landscape tablets (`768–1024 px`) to wide **3-pane desktop studios (`1280–1440 px+`)**, with **0px horizontal overflow**, **≥ 44×44 px tap targets**, **3 curated zero-FOUC themes**, keyboard shortcuts (`1`/`2`/`3`, `T`, `[`, `?`, `Esc`), an optional **single-file autonomous offline HTML bundle**, and **installability as an app** (web app manifest, service worker, icons) with an offline-capable shell:
 
 | Mobile Dark (`390×844`) | Mobile Light (`390×844`) | Tablet Portrait (`768×1024`) |
 | :---: | :---: | :---: |
@@ -79,6 +79,9 @@ python -m webapp_starter.cli build
 python -m pytest tests/ -q
 python tools/qa_capture.py
 python tools/security_audit.py
+
+# Re-render the PWA icons in site/icons/ after changing the brand mark
+python tools/render_icons.py
 ```
 
 ---
@@ -111,8 +114,8 @@ See [`AGENTS.md`](AGENTS.md), [`project-status.json`](project-status.json), [`04
 | **Structure &amp; Global Rules** | [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md), [`04. Documentation/HARNESS-RULES.md`](04.%20Documentation/HARNESS-RULES.md), [`04. Documentation/SKILLS.md`](04.%20Documentation/SKILLS.md) | Multi-agent root-tidiness rules (`AP1–AP6`), skill routing &amp; global harness standards source |
 | **Python Core** | [`src/webapp_starter/paths.py`](src/webapp_starter/paths.py), [`bundler.py`](src/webapp_starter/bundler.py), [`cli.py`](src/webapp_starter/cli.py) | Portable path discovery, zero-CDN offline HTML bundler, `status`/`doctor`/`models`/`build`/`serve` CLI |
 | **Optional Multimodal AI** | [`src/webapp_starter/mmx.py`](src/webapp_starter/mmx.py) | Optional MiniMax `mmx 1.0.31+` client (`M4`, `H3-Image`, `H3`, `speech-2.8-hd`, `asr-1.0`, `VLM`, `music-3.0`) |
-| **Zero-Build Web App** | [`site/index.html`](site/index.html), [`styles.css`](site/styles.css), [`app.js`](site/app.js) | Mobile, Tablet &amp; Desktop 3-pane studio, 3 zero-FOUC themes, shortcuts, Chrome Reading Mode |
-| **Automation &amp; QA** | [`tools/bootstrap.py`](tools/bootstrap.py), [`render_branding.py`](tools/render_branding.py), [`qa_capture.py`](tools/qa_capture.py), [`security_audit.py`](tools/security_audit.py), [`install_harness_rules.py`](tools/install_harness_rules.py) | One-command project init, `1120×360 @ 2x` hero banner, 6-shot Playwright QA, secret/path scan &amp; global harness sync |
+| **Zero-Build Web App** | [`site/index.html`](site/index.html), [`styles.css`](site/styles.css), [`app.js`](site/app.js), [`manifest.webmanifest`](site/manifest.webmanifest), [`sw.js`](site/sw.js), [`icons/`](site/icons/) | Mobile, Tablet &amp; Desktop 3-pane studio, 3 zero-FOUC themes, shortcuts, Chrome Reading Mode, installable PWA with offline shell |
+| **Automation &amp; QA** | [`tools/bootstrap.py`](tools/bootstrap.py), [`render_branding.py`](tools/render_branding.py), [`render_icons.py`](tools/render_icons.py), [`qa_capture.py`](tools/qa_capture.py), [`security_audit.py`](tools/security_audit.py), [`install_harness_rules.py`](tools/install_harness_rules.py) | One-command project init, `1120×360 @ 2x` hero banner, PWA icons, 6-shot Playwright QA, secret/path scan &amp; global harness sync |
 
 #### Included Agent Skills (Synced in `.agents/skills/` &amp; `.github/skills/`)
 
