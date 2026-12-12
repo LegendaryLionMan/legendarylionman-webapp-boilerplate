@@ -40,3 +40,4 @@ Follow the contract in `04. Documentation/BOILERPLATE-UPGRADES.md`. Every comman
 2. Run `python tools/boilerplate_upgrade.py fleet --markdown` to see which siblings lag (`update-available`) or record no lineage (`untracked`), their last CI result and open PRs.
 3. In each lagging `derived` sibling follow section 2. For `adopted` siblings without lineage, port the fix by hand from the upgrade notes, or `adopt` first.
 4. Keep `tools/siblings.json` current (public repos only; private ones only with the owner's opt-in) and re-render with `python tools/boilerplate_upgrade.py registry --write`.
+5. Render the closing **Related repos** section of every sibling README with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`; `fleet` lists `missing` or `stale` sections and the weekly `fleet-check` fails on them.

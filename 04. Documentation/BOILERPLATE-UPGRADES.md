@@ -89,13 +89,15 @@ Every release section (`## [vX.Y.Z] - YYYY-MM-DD`) in `CHANGELOG.md` carries:
 | `upgrade --apply [--to X.Y.Z] [--branch NAME] [--managed-only]` | Merge on a new branch as described in section 3; exit code `1` when conflicts remain. |
 | `fleet [--markdown\|--json] [--discover] [--fail-on-drift]` | Every sibling of `tools/siblings.json`: app release, lineage, status vs latest, last CI on the default branch, open PRs, branch protection, Pages. `--discover` lists public repos of the owner that record this boilerplate but are not registered. |
 | `registry --check\|--write` | Render the README showcase and `04. Documentation/PROJECTS.md` from `tools/siblings.json`. |
+| `related --repo OWNER/NAME --dir PATH --check\|--write` | Render the closing `Related repos` section of that sibling's `README.md` (boilerplate plus the other siblings) between `<!-- related-repos:start -->` and `<!-- related-repos:end -->`; line endings of the working copy are kept. |
 
 ---
 
 ## 6. Project Registry & Fleet Check
 
 - `tools/siblings.json` is the single source of the registry (privacy rule: public repositories only, private ones only with the owner's opt-in). Relations are `derived` (bootstrap lineage) and `adopted` (pre-boilerplate or structure-only reference).
-- `.github/workflows/fleet-check.yml` runs `fleet --markdown --fail-on-drift` every Monday and on demand, in this repository only, and writes the table to the run summary. A red run means a **derived** sibling lags behind the latest release or records no lineage.
+- `.github/workflows/fleet-check.yml` runs `fleet --markdown --fail-on-drift` every Monday and on demand, in this repository only, and writes the table to the run summary. A red run means a **derived** sibling lags behind the latest release or records no lineage, or a sibling's `Related repos` section is `missing` or `stale`.
+- Every registered sibling ends its README with a `Related repos` section (`related --repo OWNER/NAME --dir <checkout> --write`) so that each project points back to the boilerplate and to the other siblings. The block is generated, never hand-edited.
 
 ---
 

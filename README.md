@@ -141,7 +141,7 @@ Public repositories built with or adopted into this boilerplate (registry: [`04.
 </table>
 <!-- siblings:end -->
 
-The showcase is rendered from [`tools/siblings.json`](tools/siblings.json) with `python tools/boilerplate_upgrade.py registry --write`, and a weekly [`fleet-check`](.github/workflows/fleet-check.yml) run flags siblings that lag behind the latest release.
+The showcase is rendered from [`tools/siblings.json`](tools/siblings.json) with `python tools/boilerplate_upgrade.py registry --write`. Every sibling README ends with a **Related repos** section rendered from the same registry (`python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`). A weekly [`fleet-check`](.github/workflows/fleet-check.yml) run flags siblings that lag behind the latest release or whose section is missing or out of date.
 
 ---
 

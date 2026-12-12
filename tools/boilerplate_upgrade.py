@@ -8,6 +8,7 @@ Implements the cross-boilerplate contract of ``04. Documentation/BOILERPLATE-UPG
   python tools/boilerplate_upgrade.py upgrade  --check | --plan | --apply [--to X.Y.Z] [--managed-only]
   python tools/boilerplate_upgrade.py fleet    [--markdown | --json] [--discover]
   python tools/boilerplate_upgrade.py registry --check | --write
+  python tools/boilerplate_upgrade.py related  --repo OWNER/NAME --dir <checkout> --check | --write
 
 Derived projects rename ``src/webapp_starter`` and the template identifiers (see
 ``tools/bootstrap.py``). Upgrades apply the same renames to the upstream files and merge
@@ -48,6 +49,10 @@ TEMPLATE_PACKAGE = "webapp_starter"
 README_MARKERS = ("<!-- siblings:start -->", "<!-- siblings:end -->")
 PROJECTS_MARKERS = ("<!-- siblings-table:start -->", "<!-- siblings-table:end -->")
 PROJECTS_DOC = "04. Documentation/PROJECTS.md"
+RELATED_MARKERS = ("<!-- related-repos:start -->", "<!-- related-repos:end -->")
+RELATED_HEADING = "## Related repos"
+BOILERPLATE_TITLE = "WebApp Boilerplate"
+BOILERPLATE_SUMMARY = "Reusable GitHub template for zero-build, offline-capable web apps (Python tooling, plain HTML/CSS/JS)."
 
 _SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 _SHA_RE = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
@@ -725,6 +730,65 @@ def registry_targets(root: Path = REPO_ROOT) -> dict[Path, str]:
     return targets
 
 
+# --------------------------------------------------------------------------- related repos
+
+
+def render_related_section(data: dict[str, Any], repo: str) -> str:
+    """Body of the 'Related repos' block of one sibling README: the boilerplate and the other siblings."""
+    entry = next((e for e in data["siblings"] if e["repo"].lower() == repo.lower()), None)
+    if entry is None:
+        raise ValueError(f"{SIBLINGS_PATH}: '{repo}' is not a registered sibling.")
+    boilerplate = data.get("boilerplate_repo") or DEFAULT_REPO
+    if entry["relation"] == "derived" and entry.get("created_from"):
+        origin = f"created from boilerplate `v{normalize_version(entry['created_from'])}`"
+    else:
+        origin = "adopted into the boilerplate family as a reference project"
+    lines = [
+        f"This project is {origin}.",
+        "",
+        "| Repository | What it is |",
+        "| :--- | :--- |",
+        f"| [**{BOILERPLATE_TITLE}**](https://github.com/{boilerplate}) | {BOILERPLATE_SUMMARY} |",
+    ]
+    for other in data["siblings"]:
+        if other["repo"].lower() != entry["repo"].lower():
+            lines.append(f"| [{other['title']}](https://github.com/{other['repo']}) | {other['summary']} |")
+    return "\n".join(lines)
+
+
+def apply_related_section(text: str, body: str) -> str:
+    """README text with the 'Related repos' block current: replaced in place, or appended once at the end."""
+    if RELATED_MARKERS[0] in text and RELATED_MARKERS[1] in text:
+        return _replace_between(text, RELATED_MARKERS, body)
+    head = text if text.endswith("\n") else text + "\n"
+    return f"{head}\n---\n\n{RELATED_HEADING}\n\n{RELATED_MARKERS[0]}\n{body}\n{RELATED_MARKERS[1]}\n"
+
+
+def related_status(registry: dict[str, Any], repo: str, readme: str | None) -> str:
+    """'ok', 'stale', 'missing' or 'unknown' for the 'Related repos' block of a sibling README."""
+    if readme is None:
+        return "unknown"
+    if RELATED_MARKERS[0] not in readme or RELATED_MARKERS[1] not in readme:
+        return "missing"
+    current = readme.split(RELATED_MARKERS[0], 1)[1].split(RELATED_MARKERS[1], 1)[0].strip("\n")
+    return "ok" if current == render_related_section(registry, repo) else "stale"
+
+
+def related_target(root: Path, repo: str, directory: Path) -> tuple[Path, str, str]:
+    """README.md of a sibling checkout as it should read for the current registry, with its newline style."""
+    directory = Path(directory).resolve()
+    if directory == Path(root).resolve():
+        raise ValueError("The boilerplate README shows the sibling showcase; run `related` for a sibling checkout.")
+    readme = directory / "README.md"
+    if not readme.is_file():
+        raise ValueError(f"No README.md in {directory}")
+    raw = readme.read_bytes()
+    newline = "\r\n" if b"\r\n" in raw else "\n"
+    body = render_related_section(load_siblings(root), repo)
+    expected = apply_related_section(raw.decode("utf-8").replace("\r\n", "\n"), body)
+    return readme, expected, newline
+
+
 # --------------------------------------------------------------------------- fleet
 
 
@@ -747,6 +811,14 @@ def _gh_status_json(repo: str, branch: str) -> dict[str, Any] | None:
         data = json.loads(base64.b64decode(payload["content"]).decode("utf-8"))
         return data if isinstance(data, dict) else None
     except (OSError, subprocess.SubprocessError, KeyError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def _gh_text(repo: str, branch: str, path: str) -> str | None:
+    try:
+        payload = _gh_json(["api", f"repos/{repo}/contents/{path}?ref={branch}"])
+        return base64.b64decode(payload["content"]).decode("utf-8")
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return None
 
 
@@ -790,6 +862,7 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
             "open_prs": len(prs),
             "main_protected": _gh_ok(f"repos/{repo}/branches/{branch}/protection"),
             "pages": _gh_ok(f"repos/{repo}/pages"),
+            "related_repos": related_status(registry, repo, _gh_text(repo, branch, "README.md")),
         })
     report: dict[str, Any] = {"latest_boilerplate_version": latest_version, "repos": rows}
     if discover:
@@ -815,12 +888,18 @@ def discover_unregistered(registry: dict[str, Any], *, owner: str = "LegendaryLi
 
 
 def fleet_drift(report: dict[str, Any]) -> list[str]:
-    """Derived siblings that lag behind the latest release or record no lineage."""
-    return [
+    """Siblings that lag behind the latest release, lack lineage, or miss the 'Related repos' block."""
+    drift = [
         f"{row['name']} ({row['status']})"
         for row in report.get("repos", [])
         if row["relation"] == "derived" and row["status"] in ("update-available", "untracked")
     ]
+    drift += [
+        f"{row['name']} (related-repos {row['related_repos']})"
+        for row in report.get("repos", [])
+        if row.get("related_repos") not in (None, "ok", "unknown")
+    ]
+    return drift
 
 
 def format_fleet_markdown(report: dict[str, Any]) -> str:
@@ -828,8 +907,8 @@ def format_fleet_markdown(report: dict[str, Any]) -> str:
     lines = [
         f"Boilerplate latest release: `v{latest}`",
         "",
-        "| Repository | Relation | App Release | Boilerplate | Status vs Latest | Last CI on default branch | Open PRs | Protected | Pages | Notes |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+        "| Repository | Relation | App Release | Boilerplate | Status vs Latest | Last CI on default branch | Open PRs | Protected | Pages | Related repos | Notes |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |",
     ]
     for row in report.get("repos", []):
         notes = []
@@ -837,11 +916,14 @@ def format_fleet_markdown(report: dict[str, Any]) -> str:
             notes.append("non-standard lineage block (`adopt` normalizes it)")
         if row["status"] == "untracked":
             notes.append("run `adopt`")
+        related = row.get("related_repos") or "unknown"
+        if related in ("missing", "stale"):
+            notes.append("run `related --write`")
         bp = f"`v{row['boilerplate_version']}` (`{row['boilerplate_revision']}`)" if row["boilerplate_version"] != "-" else "`-`"
         lines.append(
             f"| [`{row['name']}`](https://github.com/{row['repo']}) | {row['relation']} | `{row['app_release']}` | {bp} | "
             f"**{row['status']}** | {row['last_ci']} | {row['open_prs']} | "
-            f"{'Yes' if row['main_protected'] else 'No'} | {'Yes' if row['pages'] else 'No'} | {'; '.join(notes) or '-'} |"
+            f"{'Yes' if row['main_protected'] else 'No'} | {'Yes' if row['pages'] else 'No'} | {related} | {'; '.join(notes) or '-'} |"
         )
     if report.get("unregistered"):
         lines += ["", "Unregistered repositories recording this boilerplate: " + ", ".join(f"`{r}`" for r in report["unregistered"])]
@@ -889,6 +971,13 @@ def main(argv: list[str] | None = None) -> int:
     p_reg_mode = p_reg.add_mutually_exclusive_group(required=True)
     p_reg_mode.add_argument("--check", action="store_true")
     p_reg_mode.add_argument("--write", action="store_true")
+
+    p_rel = sub.add_parser("related", help="Render the 'Related repos' section of a sibling README from tools/siblings.json")
+    p_rel.add_argument("--repo", required=True, help="Sibling as registered in tools/siblings.json (OWNER/NAME)")
+    p_rel.add_argument("--dir", type=Path, required=True, help="Local checkout of that sibling")
+    p_rel_mode = p_rel.add_mutually_exclusive_group(required=True)
+    p_rel_mode.add_argument("--check", action="store_true")
+    p_rel_mode.add_argument("--write", action="store_true")
 
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -961,6 +1050,22 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Out of date with {SIBLINGS_PATH}: {names}. Run `registry --write`.", file=sys.stderr)
                 return 1
             print("Registry in sync.")
+            return 0
+        if args.command == "related":
+            readme, expected, newline = related_target(root, args.repo, args.dir)
+            current = readme.read_bytes().decode("utf-8").replace("\r\n", "\n")
+            if args.write:
+                if current != expected:
+                    readme.write_bytes(expected.replace("\n", newline).encode("utf-8"))
+                    print(f"Related repos rendered into {readme}.")
+                else:
+                    print(f"{readme} is already up to date.")
+                return 0
+            if current != expected:
+                print(f"{readme} is out of date with {SIBLINGS_PATH}. "
+                      f"Run `related --repo {args.repo} --dir {args.dir} --write`.", file=sys.stderr)
+                return 1
+            print(f"{readme} is up to date.")
             return 0
     except (ValueError, subprocess.CalledProcessError) as exc:
         detail = getattr(exc, "stderr", None)

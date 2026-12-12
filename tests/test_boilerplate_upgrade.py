@@ -111,6 +111,80 @@ def test_fleet_drift_ignores_adopted_and_up_to_date_siblings():
     assert bu.fleet_drift(report) == ["a (update-available)", "d (untracked)"]
 
 
+# --------------------------------------------------------------------------- related repos
+
+
+def _registry() -> dict:
+    return {
+        "schema_version": 1,
+        "boilerplate_repo": UPSTREAM,
+        "siblings": [
+            {"repo": "LegendaryLionMan/pocket-fables", "title": "Pocket Fables", "relation": "derived",
+             "created_from": "1.0.1", "branch": "main", "summary": "Storybooks."},
+            {"repo": "LegendaryLionMan/grundkenntnistest-zurich", "title": "Grundkenntnistest Zürich",
+             "relation": "adopted", "branch": "main", "summary": "Card game."},
+        ],
+    }
+
+
+def test_related_section_names_the_boilerplate_and_the_other_siblings():
+    data = _registry()
+    body = bu.render_related_section(data, "LegendaryLionMan/grundkenntnistest-zurich")
+    assert "adopted into the boilerplate family" in body
+    assert f"| [**WebApp Boilerplate**](https://github.com/{UPSTREAM}) |" in body
+    assert "| [Pocket Fables](https://github.com/LegendaryLionMan/pocket-fables) | Storybooks. |" in body
+    assert "grundkenntnistest-zurich" not in body
+    assert "created from boilerplate `v1.0.1`" in bu.render_related_section(data, "LegendaryLionMan/pocket-fables")
+    with pytest.raises(ValueError, match="not a registered sibling"):
+        bu.render_related_section(data, "LegendaryLionMan/unknown")
+
+
+def test_related_section_is_appended_once_then_updated_in_place():
+    data = _registry()
+    body = bu.render_related_section(data, "LegendaryLionMan/pocket-fables")
+    once = bu.apply_related_section("# App\n\nText.\n", body)
+    assert once.startswith("# App\n\nText.\n\n---\n\n" + bu.RELATED_HEADING + "\n\n" + bu.RELATED_MARKERS[0])
+    assert once.endswith(f"{bu.RELATED_MARKERS[0]}\n{body}\n{bu.RELATED_MARKERS[1]}\n")
+    assert bu.apply_related_section(once, body) == once
+    updated = bu.apply_related_section(once, body + "\n| X | Y |")
+    assert updated.count(bu.RELATED_MARKERS[0]) == 1 and "| X | Y |" in updated
+    assert bu.related_status(data, "LegendaryLionMan/pocket-fables", once) == "ok"
+    assert bu.related_status(data, "LegendaryLionMan/pocket-fables", updated) == "stale"
+    assert bu.related_status(data, "LegendaryLionMan/pocket-fables", "# App\n") == "missing"
+    assert bu.related_status(data, "LegendaryLionMan/pocket-fables", None) == "unknown"
+
+
+def test_related_cli_writes_and_checks_a_crlf_sibling_checkout(tmp_path):
+    root = tmp_path / "boilerplate"
+    (root / "tools").mkdir(parents=True)
+    (root / "tools" / "siblings.json").write_text(json.dumps(_registry()), encoding="utf-8")
+    sibling = tmp_path / "sibling"
+    sibling.mkdir()
+    (sibling / "README.md").write_bytes(b"# App\r\n\r\nText.\r\n")
+
+    args = ["--root", str(root), "related", "--repo", "LegendaryLionMan/pocket-fables", "--dir", str(sibling)]
+    assert bu.main([*args, "--check"]) == 1
+    assert bu.main([*args, "--write"]) == 0
+    assert bu.main([*args, "--check"]) == 0
+    raw = (sibling / "README.md").read_bytes()
+    assert b"\r\n" in raw and raw.count(b"\r\n") == raw.count(b"\n")
+    assert b"<!-- related-repos:start -->" in raw
+
+    # The boilerplate README shows the sibling showcase instead of a self-referencing block.
+    assert bu.main(["--root", str(root), "related", "--repo", "LegendaryLionMan/pocket-fables", "--dir", str(root), "--write"]) == 1
+    assert bu.main(["--root", str(root), "related", "--repo", "LegendaryLionMan/pocket-fables", "--dir", str(tmp_path / "nowhere"), "--check"]) == 1
+
+
+def test_fleet_drift_flags_missing_or_stale_related_repos():
+    report = {"repos": [
+        {"name": "a", "repo": "o/a", "relation": "derived", "status": "up-to-date", "related_repos": "missing"},
+        {"name": "b", "repo": "o/b", "relation": "adopted", "status": "adopted", "related_repos": "ok"},
+        {"name": "c", "repo": "o/c", "relation": "adopted", "status": "adopted", "related_repos": "stale"},
+        {"name": "d", "repo": "o/d", "relation": "adopted", "status": "adopted", "related_repos": "unknown"},
+    ]}
+    assert bu.fleet_drift(report) == ["a (related-repos missing)", "c (related-repos stale)"]
+
+
 # --------------------------------------------------------------------------- upgrade end to end
 
 _GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",

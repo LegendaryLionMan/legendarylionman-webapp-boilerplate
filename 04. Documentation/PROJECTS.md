@@ -4,7 +4,7 @@ Registry of **public** repositories derived from or adopted into `LegendaryLionM
 
 > **Privacy policy**: Only **public** repositories are listed. Private repositories are excluded by default and added only with the owner's explicit opt-in.
 
-The table below and the README showcase are rendered from [`tools/siblings.json`](../tools/siblings.json). Edit that file, then run `python tools/boilerplate_upgrade.py registry --write`; `tests/test_boilerplate_upgrade.py` fails when the rendered sections drift from it. For live versions, CI and repository settings run `python tools/boilerplate_upgrade.py fleet --markdown`; the latest review is in [`01. Planning/PROJECT-REVIEW.md`](../01.%20Planning/PROJECT-REVIEW.md).
+The table below and the README showcase are rendered from [`tools/siblings.json`](../tools/siblings.json). Edit that file, then run `python tools/boilerplate_upgrade.py registry --write`; `tests/test_boilerplate_upgrade.py` fails when the rendered sections drift from it. For live versions, CI and repository settings run `python tools/boilerplate_upgrade.py fleet --markdown`; the latest review is in [`01. Planning/PROJECT-REVIEW.md`](../01.%20Planning/PROJECT-REVIEW.md). The closing **Related repos** section of every sibling README is rendered from the same registry with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`.
 
 ---
 
@@ -30,4 +30,4 @@ The table below and the README showcase are rendered from [`tools/siblings.json`
 
 1. **New projects**: `tools/bootstrap.py` records the `boilerplate` lineage (repo, version, commit, date) in `project-status.json` automatically.
 2. **Existing projects**: run `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>` inside the project to record a baseline before using `upgrade --check` / `--plan` / `--apply`.
-3. **Adding to this registry**: add an entry to `tools/siblings.json` (`repo`, `title`, `relation`, `created_from`, `branch`, `banner`, `homepage`, `summary`), run `registry --write`, and open a PR. `fleet --discover` lists public repositories that record this boilerplate but are not registered yet.
+3. **Adding to this registry**: add an entry to `tools/siblings.json` (`repo`, `title`, `relation`, `created_from`, `branch`, `banner`, `homepage`, `summary`), run `registry --write`, render the new sibling's `Related repos` section with `related --repo <OWNER/NAME> --dir <checkout> --write`, and open a PR. `fleet --discover` lists public repositories that record this boilerplate but are not registered yet.

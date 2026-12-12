@@ -57,9 +57,9 @@ flowchart LR
 | **PWA Installability** | `python -m pytest tests/test_e2e_browser.py -q -m browser` | Manifest link, service worker activation, precached shell, and offline reload of `site/` |
 | **Deterministic QA Shots** | `python tools/qa_capture.py` | Regenerates all 6 screenshots in `qa_screenshots/` with layout hygiene assertions |
 | **Secret & Path Audit** | `python tools/security_audit.py` | 0 API keys, private keys, credentialed URIs, or hardcoded user profile paths |
-| **Lineage &amp; Upgrade Engine** | `python -m pytest tests/test_boilerplate_upgrade.py -q` | Lineage parsing (standard, list, Portuguese keys), manifest coverage of every tracked file, registry ↔ README/PROJECTS sync, and end-to-end `upgrade --check/--plan/--apply` against throwaway Git repos (renamed package, clashing project tags, conflicts) |
+| **Lineage &amp; Upgrade Engine** | `python -m pytest tests/test_boilerplate_upgrade.py -q` | Lineage parsing (standard, list, Portuguese keys), manifest coverage of every tracked file, registry ↔ README/PROJECTS sync, the `Related repos` block of a sibling README, and end-to-end `upgrade --check/--plan/--apply` against throwaway Git repos (renamed package, clashing project tags, conflicts) |
 | **GitHub Actions CI** | `.github/workflows/ci.yml` | `verify` matrix (Ubuntu py3.11 + py3.13, Windows py3.13) with dev extras: CLI, lineage/registry check, unit/hygiene tests, `security_audit.py`; separate `browser` job runs the Playwright E2E + PWA installability suite |
-| **Release &amp; Fleet Workflows** | `.github/workflows/release.yml`, `fleet-check.yml` | Tag push / published release attaches `dist/*-standalone.html`; weekly fleet check fails when a derived sibling lags behind the latest release |
+| **Release &amp; Fleet Workflows** | `.github/workflows/release.yml`, `fleet-check.yml` | Tag push / published release attaches `dist/*-standalone.html`; weekly fleet check fails when a derived sibling lags behind the latest release or a sibling's `Related repos` section is missing or stale |
 
 ---
 
@@ -68,6 +68,6 @@ flowchart LR
 - **Lineage**: `project-status.json` → `boilerplate {repo, version, revision, synced_at}` (written by `bootstrap.py`; `adopt` records it for older projects). The reader also accepts lists and Portuguese keys.
 - **Manifest**: `tools/boilerplate-manifest.json` sorts every tracked file into `managed`, `merge` or `project_owned`; `upstream_reference` files are never renamed.
 - **Upgrade**: upstream tags are fetched into `refs/boilerplate/tags/*` (no clash with the project's own tags); each changed file is renamed like bootstrap did (`src/webapp_starter/` → `src/<package>/`, identifiers) and merged with `git merge-file` on `chore/boilerplate-upgrade-vX.Y.Z`.
-- **Registry &amp; fleet**: `tools/siblings.json` renders the README showcase and `PROJECTS.md` (`registry --write`); `fleet` queries each sibling's lineage, release, last CI run, open PRs, branch protection and Pages through `gh`.
+- **Registry &amp; fleet**: `tools/siblings.json` renders the README showcase and `PROJECTS.md` (`registry --write`); `fleet` queries each sibling's lineage, release, last CI run, open PRs, branch protection, Pages and `Related repos` section through `gh`. `related --repo OWNER/NAME --dir <checkout> --write` renders the closing `Related repos` section of a sibling README (boilerplate plus the other siblings, CRLF-safe).
 
 Full contract: [`BOILERPLATE-UPGRADES.md`](BOILERPLATE-UPGRADES.md).
