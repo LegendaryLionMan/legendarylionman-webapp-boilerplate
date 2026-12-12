@@ -29,6 +29,11 @@ Follow these non-negotiable rules whenever editing `site/` (`index.html`, `style
 1. **Tap Targets**: Every interactive button, tab, dock item, chip, and input must stay **`>= 44×44 px`**.
 2. **Zero-FOUC Curated Themes**: Define themes via `:root[data-theme="..."]` CSS custom properties (`midnight-gold`, `daylight-slate`, `tokyo-night`), boot theme synchronously in `<head>`, persist in `localStorage`, and update `<meta name="theme-color">` + CSS `color-scheme`.
 3. **Keyboard Power**: Preserve `1`/`2`/`3` view switches, `T` theme cycle, `[` desktop rail toggle, `?` shortcuts cheatsheet modal, and `Escape` dismissal (ignoring shortcuts while typing in form inputs).
+   - **Dialogs** are native `<dialog>` + `showModal()`. While one is open, no page shortcut runs, Tab and Shift+Tab wrap inside it, and closing it returns focus to the opener (or `#main-workspace` when the opener is gone). A tap outside the card closes it.
+   - **Escape** closes only the uppermost layer: dialog, then drawer, then toast.
+   - **Drawers** (the inspector below 1200px) are `inert` while closed. Open, they take focus and make everything outside them `inert`, with scroll locked. A `matchMedia` change across the breakpoint resets class, backdrop, `aria-expanded`, `inert`, scroll lock and focus in one function.
+   - **Tab lists** use roving `tabindex`: arrow keys, Home and End move focus and selection together, skipping tabs that are not rendered (AI views in non-AI apps). Every tab has `aria-controls`.
+   - **Text contrast** is at least 4.5:1 for normal text in every theme. The browser suite measures it at 12 widths, all views, with the drawer and the dialog open.
 4. **Chrome Reading Mode & A11y**: Keep `<meta name="theme-color">`, `<meta name="color-scheme" content="dark light">`, `<meta name="supported-color-schemes">`, skip-to-content link, semantic landmarks (`<header>`, `<aside>`, `<nav>`, `<main>`, `<article>`), ARIA states, `prefers-reduced-motion: reduce`, `prefers-contrast: more`, `:focus-visible`, and `@media print`.
 
 ## 3. Zero-CDN Autonomous Offline HTML Contract

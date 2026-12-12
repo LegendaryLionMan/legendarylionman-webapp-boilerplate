@@ -68,10 +68,10 @@
       <button class="tab-btn is-active" type="button" role="tab" id="top-tab-workspace" data-view="workspace" aria-selected="true" aria-controls="view-workspace">
         Workspace
       </button>
-      <button class="tab-btn mmx-feature" type="button" role="tab" id="top-tab-models" data-view="models" aria-selected="false" aria-controls="view-models">
+      <button class="tab-btn mmx-feature" type="button" role="tab" id="top-tab-models" data-view="models" aria-selected="false" aria-controls="view-models" tabindex="-1">
         Models <span class="opt-pill">Optional</span>
       </button>
-      <button class="tab-btn" type="button" role="tab" id="top-tab-offline" data-view="offline" aria-selected="false" aria-controls="view-offline">
+      <button class="tab-btn" type="button" role="tab" id="top-tab-offline" data-view="offline" aria-selected="false" aria-controls="view-offline" tabindex="-1">
         Offline &amp; QA
       </button>
     </nav>
@@ -272,21 +272,28 @@
             </div>
 
             <label class="field-label" for="sandbox-prompt">Prompt / Input</label>
-            <input
+            <textarea
               id="sandbox-prompt"
               class="text-input"
-              type="text"
-              value="Design a clean cross-device dashboard layout with high contrast"
+              rows="2"
               autocomplete="off"
-            >
+              aria-describedby="sandbox-prompt-hint"
+            >Design a clean cross-device dashboard layout with high contrast</textarea>
+            <p class="hint-text" id="sandbox-prompt-hint">
+              Save the prompt as <code>prompt.txt</code> (UTF-8) next to the project, then run the command: quotes, line breaks and accents arrive exactly as typed.
+            </p>
 
             <div class="code-box" aria-live="polite">
-              <pre><code id="sandbox-command">mmx text chat --model MiniMax-M4 --max-tokens 4096 --message "user:Design a clean cross-device dashboard layout with high contrast" --output json</code></pre>
+              <pre><code id="sandbox-command">python -m webapp_starter.cli mmx text --prompt-file prompt.txt
+# runs: mmx text chat --model MiniMax-M4 --max-tokens 4096 --message user:&lt;prompt.txt&gt; --output json</code></pre>
             </div>
 
             <div class="card-footer-row">
               <span class="hint-text" id="sandbox-caveat">Never combine --quiet with --output json on text chat.</span>
-              <button id="copy-mmx-btn" class="primary-btn" type="button">Copy Command</button>
+              <span class="button-row">
+                <button id="save-prompt-btn" class="secondary-btn" type="button">Save prompt.txt</button>
+                <button id="copy-mmx-btn" class="primary-btn" type="button">Copy Command</button>
+              </span>
             </div>
           </article>
         </div>
@@ -445,19 +452,19 @@
 
   <!-- Mobile Bottom Navigation Dock (Safe-Area Aware, >= 44x44px Tap Targets) -->
   <nav class="mobile-dock" role="tablist" aria-label="Mobile view navigation">
-    <button class="dock-btn is-active" type="button" role="tab" data-view="workspace" aria-selected="true">
+    <button class="dock-btn is-active" type="button" role="tab" id="dock-tab-workspace" data-view="workspace" aria-selected="true" aria-controls="view-workspace">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path fill="currentColor" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
       </svg>
       <span>Workspace</span>
     </button>
-    <button class="dock-btn mmx-feature" type="button" role="tab" data-view="models" aria-selected="false">
+    <button class="dock-btn mmx-feature" type="button" role="tab" id="dock-tab-models" data-view="models" aria-selected="false" aria-controls="view-models" tabindex="-1">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path fill="currentColor" d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/>
       </svg>
       <span>Models</span>
     </button>
-    <button class="dock-btn" type="button" role="tab" data-view="offline" aria-selected="false">
+    <button class="dock-btn" type="button" role="tab" id="dock-tab-offline" data-view="offline" aria-selected="false" aria-controls="view-offline" tabindex="-1">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path fill="currentColor" d="M12 2L4 5v6.1c0 5 3.4 9.7 8 10.9 4.6-1.2 8-5.9 8-10.9V5l-8-3zm-1 14l-4-4 1.4-1.4L11 13.2l5.6-5.6L18 9l-7 7z"/>
       </svg>
@@ -466,7 +473,7 @@
   </nav>
 
   <!-- Shortcuts Modal -->
-  <div id="shortcuts-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
+  <dialog id="shortcuts-modal" class="modal-dialog" aria-labelledby="shortcuts-title">
     <div class="modal-card">
       <div class="card-head">
         <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
@@ -481,7 +488,7 @@
         <div class="kv-row"><dt><kbd>Esc</kbd></dt><dd>Close open modal, drawer, or toast</dd></div>
       </dl>
     </div>
-  </div>
+  </dialog>
 
   <!-- Drawer backdrop for mobile/tablet inspector -->
   <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>

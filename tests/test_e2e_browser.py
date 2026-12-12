@@ -427,3 +427,266 @@ def test_standalone_bundle_keeps_print_media_and_modules(tmp_path: Path):
         assert page.evaluate("getComputedStyle(document.getElementById('dot')).backgroundImage").startswith('url("data:image/svg+xml')
         assert requests == [] and errors == [], (requests, errors)
         browser.close()
+
+
+# --------------------------------------------------------------------------- B12–B16: accessibility
+
+# Every visible text node against its composited background (WCAG 2.2 minimum, no rounding up).
+LOW_CONTRAST_JS = r"""() => {
+  function parse(c) {
+    const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null;
+    const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  }
+  function over(top, bottom) {
+    const a = top[3];
+    return [0,1,2].map(i => top[i]*a + bottom[i]*(1-a)).concat([1]);
+  }
+  function lum(c) {
+    const f = v => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); };
+    return 0.2126*f(c[0]) + 0.7152*f(c[1]) + 0.0722*f(c[2]);
+  }
+  function bgOf(el) {
+    const layers = []; let gradient = false;
+    for (let n = el; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') gradient = true;
+      const c = parse(cs.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; }
+    }
+    let base = [255,255,255,1];
+    for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base);
+    return {bg: base, gradient};
+  }
+  const out = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = new Set();
+  while (walker.nextNode()) {
+    const t = walker.currentNode; if (!t.textContent.trim()) continue;
+    const el = t.parentElement; if (!el || seen.has(el)) continue; seen.add(el);
+    const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || el.closest('[hidden],[aria-hidden="true"]')) continue;
+    if (el.closest('svg')) continue;
+    let fg = parse(cs.color); const {bg, gradient} = bgOf(el);
+    const op = parseFloat(cs.opacity); if (fg[3] < 1) fg = over(fg, bg);
+    const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+    const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 700;
+    const large = size >= 24 || (bold && size >= 18.66);
+    const min = large ? 3 : 4.5;
+    if (ratio < min) out.push({text: t.textContent.trim().slice(0,40), cls: el.className && String(el.className).slice(0,40), tag: el.tagName, color: cs.color, ratio: Math.round(ratio*100)/100, min, gradient});
+  }
+  return out;
+}"""
+
+ACTIONABLE_TARGETS_JS = """() => [...document.querySelectorAll('button, [role="tab"], input:not([type="checkbox"]), textarea, select, .primary-btn, .secondary-btn')]
+  .filter((el) => el.getClientRects().length && !el.closest('[inert]') && getComputedStyle(el).visibility !== 'hidden')
+  .map((el) => [el.id || el.className || el.tagName, el.getBoundingClientRect()])
+  .filter(([, r]) => r.width < 43.5 || r.height < 43.5)
+  .map(([name, r]) => name + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))"""
+
+
+def _new_page(p, width: int, height: int = 900, reduced_motion: str = "no-preference"):
+    browser = p.chromium.launch()
+    ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion=reduced_motion)
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    return browser, page, errors
+
+
+def _active(page) -> str:
+    return page.evaluate("(() => { const a = document.activeElement; return a ? (a.id || a.className || a.tagName) : null; })()")
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_help_dialog_isolates_the_keyboard_and_restores_focus(servers: dict[str, str], width: int):
+    with sync_playwright() as p:
+        browser, page, errors = _new_page(p, width)
+        page.goto(servers["ai_url"], wait_until="load")
+        theme = page.evaluate("document.documentElement.dataset.theme")
+        # The help button is tablet-up; on phones the ? key opens help from whatever has focus.
+        opener = "#shortcuts-btn" if width >= 768 else "#theme-toggle-btn"
+        opener_id = opener[1:]
+
+        def open_help():
+            if width >= 768:
+                page.click(opener)
+            else:
+                page.locator(opener).focus()
+                page.keyboard.press("?")
+
+        open_help()
+        assert page.evaluate("document.getElementById('shortcuts-modal').open")
+        assert _active(page) == "shortcuts-close-btn"
+        # Shortcuts must not reach the page behind the dialog.
+        for key in ("2", "t", "[", "3"):
+            page.keyboard.press(key)
+        assert page.evaluate("document.documentElement.dataset.theme") == theme
+        assert page.locator("#view-workspace").is_visible()
+        # Focus stays inside in both Tab directions.
+        for key in ["Tab"] * 8 + ["Shift+Tab"] * 8:
+            page.keyboard.press(key)
+            assert page.evaluate("document.getElementById('shortcuts-modal').contains(document.activeElement)"), key
+        page.keyboard.press("Escape")
+        assert not page.evaluate("document.getElementById('shortcuts-modal').open")
+        page.wait_for_function(f"document.activeElement && document.activeElement.id === '{opener_id}'", timeout=3000)
+
+        # Keyboard reopening, then a tap outside the card closes it.
+        page.keyboard.press("?")
+        assert page.evaluate("document.getElementById('shortcuts-modal').open")
+        page.mouse.click(3, 3)
+        assert not page.evaluate("document.getElementById('shortcuts-modal').open")
+
+        # The opener disappears while the dialog is open: focus falls back to the main area.
+        open_help()
+        page.evaluate(f"document.getElementById('{opener_id}').remove()")
+        page.keyboard.press("Escape")
+        page.wait_for_function("document.activeElement && document.activeElement.id === 'main-workspace'", timeout=3000)
+        assert errors == [], errors
+        browser.close()
+
+
+@pytest.mark.browser
+def test_inspector_drawer_is_inert_when_closed_and_reconciles_on_resize(servers: dict[str, str]):
+    with sync_playwright() as p:
+        browser, page, errors = _new_page(p, 390, 844)
+        page.goto(servers["ai_url"], wait_until="load")
+        inside = "document.getElementById('right-inspector').contains(document.activeElement)"
+
+        # Closed: real Tab presses through the whole page never land in the off-screen drawer.
+        page.locator("body").focus()
+        for _ in range(60):
+            page.keyboard.press("Tab")
+            assert not page.evaluate(inside)
+
+        # Open: focus moves in, the page behind is inert and does not scroll.
+        page.click("#inspector-toggle-btn")
+        assert _active(page) == "inspector-close-btn"
+        assert page.evaluate("document.getElementById('main-workspace').inert && document.body.classList.contains('has-drawer-open')")
+        for key in ["Tab"] * 10 + ["Shift+Tab"] * 10:
+            page.keyboard.press(key)
+            assert page.evaluate(inside), key
+        # The help dialog opens above the drawer; Escape closes only the uppermost overlay.
+        page.keyboard.press("?")
+        page.keyboard.press("Escape")
+        assert page.evaluate("document.getElementById('right-inspector').classList.contains('is-open')")
+        page.keyboard.press("Escape")
+        assert not page.evaluate("document.getElementById('right-inspector').classList.contains('is-open')")
+        assert _active(page) == "inspector-toggle-btn"
+        assert not page.evaluate("document.getElementById('main-workspace').inert")
+
+        # Open, then widen to the docked layout: nothing of the drawer is left over.
+        page.click("#inspector-toggle-btn")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(250)
+        assert page.evaluate("""(() => ({
+            backdrop: document.getElementById('drawer-backdrop').hidden,
+            inert: [...document.querySelectorAll('[inert]')].length,
+            lock: document.body.classList.contains('has-drawer-open'),
+            expanded: document.getElementById('inspector-toggle-btn').getAttribute('aria-expanded'),
+        }))()""") == {"backdrop": True, "inert": 0, "lock": False, "expanded": "false"}
+        page.click("#top-tab-offline")  # desktop input is not intercepted
+        assert page.locator("#view-offline").is_visible()
+        page.locator("#insp-viewport").scroll_into_view_if_needed()
+        assert page.locator("#insp-viewport").is_visible()
+
+        # Narrow again with focus in the docked inspector: it becomes a closed, inert drawer.
+        page.evaluate("document.getElementById('right-inspector').querySelector('dd').setAttribute('tabindex', '-1')")
+        page.evaluate("document.getElementById('right-inspector').querySelector('dd').focus()")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(250)
+        assert page.evaluate("document.getElementById('right-inspector').inert")
+        assert not page.evaluate(inside)
+        assert errors == [], errors
+        browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("mode,width,tablist", [
+    ("ai", 1024, ".header-tabs"), ("plain", 1024, ".header-tabs"), ("ai", 390, ".mobile-dock"), ("plain", 390, ".mobile-dock"),
+])
+def test_tabs_move_focus_and_selection_with_arrow_keys(servers: dict[str, str], mode: str, width: int, tablist: str):
+    order = ["workspace", "models", "offline"] if mode == "ai" else ["workspace", "offline"]
+    with sync_playwright() as p:
+        browser, page, errors = _new_page(p, width, 844)
+        page.goto(servers[f"{mode}_url"], wait_until="load")
+        tabs = f"{tablist} [role=tab]"
+        # Only the selected tab is in the Tab order.
+        assert page.evaluate(f"[...document.querySelectorAll('{tabs}')].filter(t => t.getClientRects().length && t.tabIndex === 0).length") == 1
+        page.locator(f'{tablist} [data-view="workspace"]').focus()
+
+        def state():
+            return page.evaluate(f"""(() => {{
+                const a = document.activeElement;
+                const sel = [...document.querySelectorAll('{tabs}')].filter(t => t.getAttribute('aria-selected') === 'true');
+                const panel = document.querySelector('.view-panel:not([hidden])');
+                return [a.dataset.view, sel.map(t => t.dataset.view), panel.id, a.tabIndex];
+            }})()""")
+
+        for key, expected in [("ArrowRight", order[1]), ("End", order[-1]), ("ArrowRight", order[0]),
+                              ("ArrowLeft", order[-1]), ("Home", order[0])]:
+            page.keyboard.press(key)
+            assert state() == [expected, [expected], f"view-{expected}", 0], (key, state())
+        assert errors == [], errors
+        browser.close()
+
+
+@pytest.mark.browser
+def test_prompt_preview_keeps_the_typed_text_out_of_the_command(servers: dict[str, str], tmp_path: Path):
+    typed = "A \"blue\" café isn't plain\nline two — ✓ 100% ^&|"
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        page = ctx.new_page()
+        page.goto(servers["ai_url"], wait_until="load")
+        page.fill("#sandbox-prompt", typed)
+        for modality in ("text", "image", "video", "speech", "vision", "music"):
+            page.click(f'[data-modality="{modality}"]')
+            command = page.locator("#sandbox-command").text_content()
+            assert "--prompt-file prompt.txt" in command and "café" not in command, command
+        with page.expect_download() as info:
+            page.click("#save-prompt-btn")
+        saved = tmp_path / "prompt.txt"
+        info.value.save_as(saved)
+        assert info.value.suggested_filename == "prompt.txt"
+        assert saved.read_bytes().decode("utf-8") == typed  # byte-exact UTF-8, no quoting
+        page.click('[data-modality="asr"]')
+        assert not page.locator("#save-prompt-btn").is_visible()
+        ctx.close()
+        browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [360, 390, 767, 768, 899, 900, 1023, 1024, 1199, 1200, 1280, 1440])
+def test_every_width_keeps_targets_overflow_and_text_contrast(servers: dict[str, str], width: int):
+    height = 800 if width < 1024 else 900
+    with sync_playwright() as p:
+        # Reduced motion: colours are measured after a theme switch, not mid-transition.
+        browser, page, errors = _new_page(p, width, height, reduced_motion="reduce")
+        page.goto(servers["ai_url"], wait_until="load")
+        nav = ".mobile-dock" if width < 768 else ".header-tabs"
+        problems: list[str] = []
+        for theme in ("midnight-gold", "daylight-slate", "tokyo-night"):
+            page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
+            for view in ("workspace", "models", "offline"):
+                page.click(f'{nav} [data-view="{view}"]')
+                page.wait_for_timeout(60)
+                overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                if overflow > 0:
+                    problems.append(f"{theme}/{view}: overflow {overflow}px")
+                problems += [f"{theme}/{view}: contrast {f['ratio']} < {f['min']} on {f['text']!r}" for f in page.evaluate(LOW_CONTRAST_JS)]
+                problems += [f"{theme}/{view}: target {t}" for t in page.evaluate(ACTIONABLE_TARGETS_JS)]
+            if width < 1200:  # the drawer and the dialog, open
+                page.click("#inspector-toggle-btn")
+                problems += [f"{theme}/drawer: contrast {f['ratio']} on {f['text']!r}" for f in page.evaluate(LOW_CONTRAST_JS)]
+                page.keyboard.press("Escape")
+            page.keyboard.press("?")
+            problems += [f"{theme}/dialog: contrast {f['ratio']} on {f['text']!r}" for f in page.evaluate(LOW_CONTRAST_JS)]
+            page.keyboard.press("Escape")
+        page.emulate_media(media="print")
+        chrome = page.evaluate("""[...document.querySelectorAll('.app-header, .left-rail, .right-inspector, .mobile-dock, .toast, .modal-dialog')]
+            .filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.className)""")
+        assert chrome == [], f"printed app chrome: {chrome}"
+        assert problems == [], problems
+        assert errors == [], errors
+        browser.close()

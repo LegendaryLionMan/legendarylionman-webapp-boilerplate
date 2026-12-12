@@ -112,8 +112,22 @@ Once `site/` is deployed over HTTPS (or served locally with `python -m webapp_st
 | `1` / `2` / `3` | Switch between **Workspace**, **Models (Optional)**, and **Offline & QA** views |
 | `T` | Cycle themes (`Midnight Gold` → `Daylight Slate` → `Tokyo Night`) |
 | `[` | Collapse / expand the Desktop left navigation rail (`>= 1024px`) |
-| `?` | Open the Keyboard Shortcuts cheatsheet dialog |
-| `Esc` | Close open modal, mobile/tablet inspector drawer, or toast notification |
+| `?` | Open the Keyboard Shortcuts dialog; while it is open no other shortcut reaches the page, Tab stays inside it, and closing it returns focus to where you were |
+| `←` / `→`, `Home` / `End` | Move between the view tabs (top tabs or mobile dock) and select them; Tab reaches only the selected tab |
+| `Esc` | Close the uppermost open layer only: the dialog, then the inspector drawer, then a toast |
+
+The inspector drawer (below 1200px) is modal while open: focus moves into it and the page behind it cannot be reached or scrolled. When it is closed it is out of the Tab order entirely. Resizing across 1200px closes the drawer and docks the inspector cleanly.
+
+### Running a MiniMax Prompt Exactly as Typed
+
+The **MiniMax Command Preview** never puts your prompt inside a shell command. **Save prompt.txt** downloads exactly what you typed as UTF-8, and **Copy Command** copies a command that reads that file:
+
+```powershell
+python -m webapp_starter.cli mmx image --prompt-file prompt.txt --out asset.jpg
+python -m webapp_starter.cli mmx image --prompt-file prompt.txt --dry-run   # shows the mmx arguments, spends nothing
+```
+
+Quotes, apostrophes, line breaks, `%`, `^` and accents arrive unchanged in every shell. On Windows the npm `mmx.cmd` shim is bypassed, and its Node script is started directly, because `cmd.exe` would rewrite those characters.
 
 ---
 

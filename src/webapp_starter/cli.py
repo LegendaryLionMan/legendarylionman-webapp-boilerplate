@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import APP_NAME, APP_SLUG, __version__
 from .bundler import build_standalone_html
+from . import mmx as mmx_client
 from .mmx import LATEST_MODELS, mmx_doctor
 from .paths import DIST_DIR, DOCS_DIR, LIFECYCLE_DIRS, PROJECT_STATUS_PATH, REPO_ROOT, SITE_DIR
 
@@ -232,6 +233,75 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+PROMPT_MODALITIES = ("text", "image", "video", "speech", "asr", "vision", "music")
+
+
+def read_prompt_file(path: Path) -> str:
+    """The exact text of a UTF-8 prompt file (a BOM and one final line break are dropped).
+
+    Quotes, apostrophes, line breaks and any Unicode reach MiniMax unchanged: the text
+    goes into an argument list, never through a shell.
+    """
+    raw = Path(path).read_bytes()
+    text = raw.decode("utf-8-sig")
+    if text.endswith("\r\n"):
+        text = text[:-2]
+    elif text.endswith("\n"):
+        text = text[:-1]
+    if not text.strip():
+        raise ValueError(f"{path} is empty.")
+    return text
+
+
+def run_prompt(modality: str, prompt: str | None, *, input_path: str | None, out: str | None, runner=None):
+    """Call the pinned mmx wrapper for ``modality``; ``runner`` replaces the subprocess (dry runs, tests)."""
+    if modality == "text":
+        return mmx_client.text_chat(prompt or "", runner=runner)
+    if modality == "image":
+        return mmx_client.image_generate(prompt=prompt or "", out_file=Path(out or "asset.jpg"), runner=runner)
+    if modality == "video":
+        return mmx_client.video_generate(prompt=prompt or "", output_path=Path(out or "clip.mp4"), runner=runner)
+    if modality == "speech":
+        return mmx_client.speech_synthesize(text=prompt or "", output_path=Path(out or "narration.mp3"), runner=runner)
+    if modality == "asr":
+        return mmx_client.speech_transcribe(audio_file=Path(input_path or "narration.mp3"), runner=runner)
+    if modality == "vision":
+        image = input_path or "qa_screenshots/05_desktop_3pane.png"
+        return mmx_client.vision_describe(image_path=image, prompt=prompt or "", runner=runner)
+    raise ValueError(f"Unknown modality: {modality}")
+
+
+def cmd_mmx(args: argparse.Namespace) -> int:
+    try:
+        prompt = read_prompt_file(Path(args.prompt_file)) if args.prompt_file else None
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"ERROR: cannot read the prompt file: {exc}", file=sys.stderr)
+        return 2
+    if prompt is None and args.modality != "asr":
+        print("ERROR: --prompt-file is required for this modality.", file=sys.stderr)
+        return 2
+    if args.modality == "music":
+        if args.dry_run:
+            print(json.dumps({"modality": "music", "model": LATEST_MODELS["music"], "prompt": prompt}, ensure_ascii=False, indent=2))
+            return 0
+        result = mmx_client.music_generate(output_dir=Path(args.out or DIST_DIR), prompt=prompt or "")
+    else:
+        seen: list[list[str]] = []
+
+        def dry_runner(argv):
+            seen.append(list(argv))
+            return mmx_client.InvokeResult(action="dry-run", args=list(argv), exit_code=0)
+
+        result = run_prompt(args.modality, prompt, input_path=args.input, out=args.out,
+                            runner=dry_runner if args.dry_run else None)
+        if args.dry_run:
+            print(json.dumps({"modality": args.modality, "argv": seen[0] if seen else []}, ensure_ascii=False, indent=2))
+            return 0
+    print(json.dumps({"ok": result.ok, "output_path": result.output_path, "stdout": result.stdout[-4000:],
+                      "stderr": result.stderr[-2000:]}, ensure_ascii=False, indent=2))
+    return 0 if result.ok else 1
+
+
 def cmd_models(_args: argparse.Namespace) -> int:
     print(json.dumps(LATEST_MODELS, indent=2, ensure_ascii=False))
     return 0
@@ -292,6 +362,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_doc.set_defaults(func=cmd_doctor)
 
+    p_mmx = sub.add_parser(
+        "mmx", help="Run an optional MiniMax call with the prompt read from a UTF-8 file (no shell quoting)"
+    )
+    p_mmx.add_argument("modality", choices=PROMPT_MODALITIES)
+    p_mmx.add_argument("--prompt-file", default=None, help="UTF-8 text file with the exact prompt")
+    p_mmx.add_argument("--input", default=None, help="Audio (asr) or image (vision) to read")
+    p_mmx.add_argument("--out", default=None, help="Output file (image, video, speech) or folder (music)")
+    p_mmx.add_argument("--dry-run", action="store_true", help="Print the mmx arguments without running anything")
+    p_mmx.set_defaults(func=cmd_mmx)
+
     p_mod = sub.add_parser("models", help="Show pinned MiniMax M4 / H3 / 2.8-HD / ASR / VLM / Music 3.0 models")
     p_mod.set_defaults(func=cmd_models)
 
@@ -309,6 +389,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # JSON output carries project names and prompts verbatim; a Windows console codepage
+    # (cp1252) would fail on them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args))
