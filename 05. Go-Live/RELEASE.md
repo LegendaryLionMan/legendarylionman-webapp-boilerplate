@@ -27,7 +27,7 @@ Always default to `+1` patch increments (e.g. `v1.0.0 -> v1.0.1`) unless the use
 - [ ] [`tools/branding.json`](../tools/branding.json) (`"version": "X.Y.Z"`) and re-run `python tools/render_branding.py`
 - [ ] [`site/index.html`](../site/index.html) (visible release pill)
 - [ ] [`README.md`](../README.md) (release badge and Releases link)
-- [ ] [`CHANGELOG.md`](../CHANGELOG.md) (dated `## [vX.Y.Z] - YYYY-MM-DD` section)
+- [ ] [`CHANGELOG.md`](../CHANGELOG.md) (dated `## [vX.Y.Z] - YYYY-MM-DD` section with an `### Upgrade notes for derived projects` subsection — `upgrade --check` shows it to every sibling)
 - [ ] Sync all modified skills identically between `.agents/skills/` and `.github/skills/`
 
 ## 3. Publish & Verify Release
@@ -38,8 +38,13 @@ Always default to `+1` patch increments (e.g. `v1.0.0 -> v1.0.1`) unless the use
   git tag -a vX.Y.Z -m "Release vX.Y.Z"
   git push origin main --follow-tags
   ```
-- [ ] Publish the GitHub Release (attaching the standalone offline HTML artifact if applicable):
+- [ ] Publish the GitHub Release; `.github/workflows/release.yml` builds and attaches `dist/*-standalone.html` (on the tag push it creates the release with generated notes if none exists yet — polish them with `gh release edit`):
   ```powershell
   gh release create vX.Y.Z --title "vX.Y.Z — <Summary>" --notes "<Release Notes>"
   ```
 - [ ] Confirm GitHub Actions CI passes on `main` and record the tag/release URL in `CHANGELOG.md` and `project-status.json`.
+
+## 4. Roll Out to Sibling Projects
+
+- [ ] Run `python tools/boilerplate_upgrade.py fleet --markdown` and, for each `derived` sibling that shows `update-available`, run `upgrade --apply` there and open a PR (skill `boilerplate-upgrade`). Port fixes by hand to `adopted` siblings where they apply.
+- [ ] Keep `tools/siblings.json` current and re-render with `registry --write`.

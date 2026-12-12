@@ -148,8 +148,20 @@ def _norm_path(path: Path | str) -> str:
     return str(Path(path))
 
 
-def extract_output_path(stdout: str, output_dir: Optional[Path] = None) -> Optional[str]:
-    """Parse an output file path from mmx stdout or fall back to newest file in output_dir."""
+_ABS_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|/|\\\\)")
+
+
+def extract_output_path(
+    stdout: str,
+    output_dir: Optional[Path] = None,
+    *,
+    newer_than: Optional[float] = None,
+) -> Optional[str]:
+    """Parse an output file path from mmx stdout, else the newest file in ``output_dir``.
+
+    The fallback only considers files modified at or after ``newer_than`` (a ``time.time()``
+    value taken before the call), so a failed call never reports an older file as its output.
+    """
     candidates: list[Path] = []
     for raw in stdout.splitlines():
         line = raw.strip()
@@ -164,19 +176,24 @@ def extract_output_path(stdout: str, output_dir: Optional[Path] = None) -> Optio
                         candidates.append(Path(val))
             except json.JSONDecodeError:
                 pass
-        if ":" in line:
+        bare = line.strip('"').strip("'")
+        if _ABS_PATH_RE.match(bare):
+            # A bare absolute path ("C:\\out\\a.png", "/tmp/a.png"): keep the drive letter.
+            if any(bare.lower().endswith(ext) for ext in _OUTPUT_EXTENSIONS):
+                candidates.append(Path(bare))
+        elif ":" in line:
             tail = line.split(":", 1)[1].strip().strip('"').strip("'")
             if any(tail.lower().endswith(ext) for ext in _OUTPUT_EXTENSIONS):
                 candidates.append(Path(tail))
-        elif line.startswith("/") or (len(line) > 2 and line[1] == ":"):
-            if any(line.lower().endswith(ext) for ext in _OUTPUT_EXTENSIONS):
-                candidates.append(Path(line))
     if candidates:
         return str(candidates[-1])
     if output_dir is not None:
         try:
             files = sorted(
-                (p for p in Path(output_dir).glob("*") if p.is_file()),
+                (
+                    p for p in Path(output_dir).glob("*")
+                    if p.is_file() and (newer_than is None or p.stat().st_mtime >= newer_than - 1.0)
+                ),
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
             )
@@ -242,20 +259,22 @@ def _run_with_retry(
     output_dir: Optional[Path] = None,
 ) -> InvokeResult:
     exec_fn = runner or (lambda cmd: default_run(cmd, model=model))
+    started = time.time()
     res = exec_fn(args)
     if res.model is None:
         res.model = model
-    if res.output_path is None:
-        res.output_path = extract_output_path(res.stdout, output_dir)
+    if res.output_path is None and res.ok:
+        res.output_path = extract_output_path(res.stdout, output_dir, newer_than=started)
     if not res.ok and res.exit_code == MMX_RETRY_RC and retry_on_transport_error:
         _log.info("mmx returned rc=%s; retrying after %.1fs", res.exit_code, retry_delay_sec)
         time.sleep(retry_delay_sec)
+        started = time.time()
         res = exec_fn(args)
         res.retried = True
         if res.model is None:
             res.model = model
-        if res.output_path is None:
-            res.output_path = extract_output_path(res.stdout, output_dir)
+        if res.output_path is None and res.ok:
+            res.output_path = extract_output_path(res.stdout, output_dir, newer_than=started)
     return res
 
 

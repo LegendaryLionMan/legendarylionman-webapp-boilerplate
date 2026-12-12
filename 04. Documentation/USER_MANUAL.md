@@ -100,3 +100,29 @@ This repository works cleanly with **Antigravity / Gemini**, **Claude Code**, **
   python tools/install_harness_rules.py --check
   ```
   Pass `--uninstall` at any time to cleanly remove the delimited standards block without touching your other notes.
+
+---
+
+## 6. Keeping Your Project in Sync with the Boilerplate
+
+Projects bootstrapped from this template record the boilerplate version they started from. When the boilerplate releases a fix or enhancement:
+
+```powershell
+# Which boilerplate version am I on, and is there a newer one?
+python tools/boilerplate_upgrade.py version
+
+# What changed, and what do I need to do by hand?
+python tools/boilerplate_upgrade.py upgrade --check
+
+# Which files would change (managed / merge / project-owned)?
+python tools/boilerplate_upgrade.py upgrade --plan
+
+# Merge the changes on a new branch, renamed to your package
+python tools/boilerplate_upgrade.py upgrade --apply
+```
+
+Your own files — README, CHANGELOG, `site/`, `pyproject.toml`, the `00`–`03` stage docs, branding and screenshots — are never touched; the upgrade notes describe any manual follow-up for them. If a merge leaves conflict markers, resolve them and run `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>`. Projects created before lineage tracking start with `adopt` as well.
+
+To show your public project in the boilerplate's **Built with This Boilerplate** gallery, open a PR upstream that adds it to `tools/siblings.json` (see `04. Documentation/PROJECTS.md`).
+
+Once it is registered, the README of your project ends with a **Related repos** section that links the boilerplate and the other public siblings. The boilerplate maintainer renders it with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`; `fleet` reports `missing` or `stale` when a section has to be rendered again.

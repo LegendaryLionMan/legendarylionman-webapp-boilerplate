@@ -15,6 +15,7 @@ from webapp_starter import __version__  # noqa: E402
 
 ALLOWED_ROOT_FILES = {
     ".editorconfig",
+    ".gitattributes",
     ".gitignore",
     "AGENTS.md",
     "CHANGELOG.md",
@@ -51,6 +52,8 @@ ALLOWED_ROOT_DIRS = {
 }
 
 EXPECTED_SKILLS = {
+    "boilerplate-contribute",
+    "boilerplate-upgrade",
     "maintain-project-docs",
     "webapp-bootstrap",
     "webapp-mmx-multimodal",
@@ -77,7 +80,12 @@ def test_required_governance_and_harness_files_exist():
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/ISSUE_TEMPLATE/bug_report.md",
         ".github/ISSUE_TEMPLATE/feature_request.md",
+        ".github/ISSUE_TEMPLATE/boilerplate_learning.md",
+        ".github/dependabot.yml",
         ".github/workflows/ci.yml",
+        ".github/workflows/fleet-check.yml",
+        ".github/workflows/release.yml",
+        ".gitattributes",
         "00. Requirements/REQUIREMENTS.md",
         "01. Planning/PLAN.md",
         "01. Planning/IDEAS.md",
@@ -90,6 +98,8 @@ def test_required_governance_and_harness_files_exist():
         "04. Documentation/STRUCTURE-POLICY.md",
         "04. Documentation/HARNESS-RULES.md",
         "04. Documentation/SKILLS.md",
+        "04. Documentation/BOILERPLATE-UPGRADES.md",
+        "04. Documentation/PROJECTS.md",
         "04. Documentation/header-banner.png",
         "05. Go-Live/RELEASE.md",
         "site/index.html",
@@ -101,6 +111,9 @@ def test_required_governance_and_harness_files_exist():
         "tools/security_audit.py",
         "tools/bootstrap.py",
         "tools/install_harness_rules.py",
+        "tools/boilerplate_upgrade.py",
+        "tools/boilerplate-manifest.json",
+        "tools/siblings.json",
     ]
     for rel in required:
         assert (REPO_ROOT / rel).is_file(), f"Missing required file: {rel}"
@@ -160,6 +173,10 @@ def test_version_consistency_across_project_metadata():
     assert pyproject["project"]["version"] == __version__
     assert branding["version"] == __version__
     assert f"v{__version__}" in readme
+    site_index = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    assert f"v{__version__} · " in site_index, "site/index.html release pill"
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## [v{__version__}]" in changelog
 
 
 

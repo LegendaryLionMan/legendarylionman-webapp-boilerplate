@@ -18,27 +18,31 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
 ├── LICENSE                         # MIT License
 ├── pyproject.toml                  # Package metadata, CLI scripts & pytest config
 ├── .editorconfig                   # Cross-OS encoding & formatting rules
+├── .gitattributes                  # LF line endings, binary assets & Linguist hints
 ├── .gitignore                      # Excludes build, dist, caches, secrets & scratch
 │
 ├── 00. Requirements/               # REQUIREMENTS.md (product brief & stable requirement IDs)
-├── 01. Planning/                   # PLAN.md (milestones & decisions) & IDEAS.md
+├── 01. Planning/                   # PLAN.md (milestones & decisions), IDEAS.md & PROJECT-REVIEW.md (sibling review)
 ├── 02. Implementation/             # README.md (source map) & MODULES.md (core + optional mmx)
 ├── 03. Testing/                    # TESTING.md (evidence matrix) & BUG_REPORT.md (debug log)
-├── 04. Documentation/              # TECHNICAL.md, USER_MANUAL.md, STRUCTURE-POLICY.md, HARNESS-RULES.md, SKILLS.md, header-banner.png
+├── 04. Documentation/              # TECHNICAL.md, USER_MANUAL.md, STRUCTURE-POLICY.md, HARNESS-RULES.md, SKILLS.md, BOILERPLATE-UPGRADES.md, PROJECTS.md, header-banner.png
 ├── 05. Go-Live/                    # RELEASE.md (SemVer release & publishing checklist)
 │
 ├── .agents/skills/<name>/SKILL.md  # Auto-discovered by Antigravity (local & cloud)
 ├── .github/
 │   ├── copilot-instructions.md     # Thin pointer -> AGENTS.md (GitHub Copilot)
 │   ├── skills/<name>/SKILL.md      # Byte-identical mirror of .agents/skills/
-│   ├── workflows/ci.yml            # Automated CI (pytest + build + security_audit)
+│   ├── workflows/ci.yml            # CI: Ubuntu + Windows matrix, Playwright E2E job, security_audit
+│   ├── workflows/release.yml       # Attach the standalone offline HTML to each GitHub Release
+│   ├── workflows/fleet-check.yml   # Weekly sibling lineage/CI check (boilerplate repo only)
+│   ├── dependabot.yml              # Weekly GitHub Actions + pip updates
 │   ├── CONTRIBUTING.md             # Contributor setup & PR checks
 │   ├── PULL_REQUEST_TEMPLATE.md    # PR verification checklist
 │   └── ISSUE_TEMPLATE/             # Structured bug & feature templates
 │
 ├── src/<package>/                  # Production Python code (paths, bundler, cli, optional mmx)
 ├── site/                           # Zero-build frontend (index.html, styles.css, app.js, manifest.webmanifest, sw.js, icons/)
-├── tools/                          # Repo automation (bootstrap, branding, icons, qa, security, harness)
+├── tools/                          # Repo automation (bootstrap, branding, icons, qa, security, harness, boilerplate lineage & siblings)
 ├── tests/                          # Automated pytest unit, hygiene & Playwright E2E suite
 ├── qa_screenshots/                 # Deterministic Playwright captures referenced in README.md
 └── dist/                           # (gitignored) Generated standalone offline HTML builds

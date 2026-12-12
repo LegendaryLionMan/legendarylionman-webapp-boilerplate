@@ -46,8 +46,12 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 USER_PATH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("hardcoded_windows_user_path", re.compile(r"[A-Za-z]:\\Users\\([^\\\s\"'`<>)\]]+)", re.IGNORECASE)),
-    ("hardcoded_macos_user_path", re.compile(r"(?<![A-Za-z0-9_])/Users/([^/\s\"'`<>)\]]+)")),
+    # One or two backslashes (escaped in JSON / Python strings) or a forward slash after the drive.
+    (
+        "hardcoded_windows_user_path",
+        re.compile(r"[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)([^\\/\s\"'`<>)\]]+)", re.IGNORECASE),
+    ),
+    ("hardcoded_macos_user_path", re.compile(r"(?<![A-Za-z0-9_:])/Users/([^/\s\"'`<>)\]]+)")),
     ("hardcoded_linux_user_path", re.compile(r"(?<![A-Za-z0-9_])/home/([^/\s\"'`<>)\]]+)")),
 ]
 

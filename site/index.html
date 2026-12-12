@@ -483,11 +483,14 @@
   <script src="app.js"></script>
   <!-- PWA-BEGIN: service worker registration; the offline bundle strips this block -->
   <script>
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
-      });
-    }
+    (function () {
+      var localHost = /^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(location.hostname);
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || localHost)) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js').catch(function () {});
+        });
+      }
+    })();
   </script>
   <!-- PWA-END -->
 </body>

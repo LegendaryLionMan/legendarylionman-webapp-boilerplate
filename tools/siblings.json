@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "boilerplate_repo": "LegendaryLionMan/legendarylionman-webapp-boilerplate",
+  "siblings": [
+    {
+      "repo": "LegendaryLionMan/pocket-fables",
+      "title": "Pocket Fables",
+      "relation": "derived",
+      "created_from": "1.0.1",
+      "branch": "main",
+      "banner": "04. Documentation/header-banner.png",
+      "homepage": "https://legendarylionman.github.io/pocket-fables/",
+      "summary": "Offline-capable multilingual children's storybook studio (PT-PT, EN, DE) with MiniMax illustrations, per-page narration, music and video, built into single-file HTML books."
+    },
+    {
+      "repo": "LegendaryLionMan/ia-leiloes",
+      "title": "IA Leilões",
+      "relation": "derived",
+      "created_from": "1.0.1",
+      "branch": "main",
+      "banner": "04. Documentation/header-banner.png",
+      "homepage": "https://legendarylionman.github.io/ia-leiloes/",
+      "summary": "Portuguese real-estate auction dashboard with a map by municipality, search and filters, and a comparison with residential sale prices per m² (Leaflet + SQLite)."
+    },
+    {
+      "repo": "LegendaryLionMan/grundkenntnistest-zurich",
+      "title": "Grundkenntnistest Zürich",
+      "relation": "adopted",
+      "branch": "main",
+      "banner": "04. Documentation/header-banner.png",
+      "homepage": "https://legendarylionman.github.io/grundkenntnistest-zurich/",
+      "summary": "Print-ready card game with all 350 questions of the Zurich naturalisation knowledge test, plus an installable offline quiz app (GitHub Pages and a single HTML file)."
+    },
+    {
+      "repo": "LegendaryLionMan/sonic-sounds",
+      "title": "Sonic Sounds",
+      "relation": "adopted",
+      "branch": "master",
+      "banner": "docs/header-banner.png",
+      "summary": "Local-first music-album design and production studio: 3-pane workspace, persistent cassette header player, 6 themes and a MiniMax mmx pipeline (Quart + SQLite + plain JS)."
+    }
+  ]
+}

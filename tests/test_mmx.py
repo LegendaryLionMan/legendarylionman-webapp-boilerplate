@@ -148,3 +148,36 @@ def test_parse_quota_and_mask_key():
     assert mmx._mask_key("sk-1234567890abcdef") == "sk-1...cdef"
     assert mmx._mask_key("short") == "***"
     assert mmx._mask_key(None) is None
+
+
+def test_extract_output_path_keeps_the_windows_drive_letter():
+    assert mmx.extract_output_path("C:\\Temp\\out.png") == str(Path("C:\\Temp\\out.png"))
+    assert mmx.extract_output_path('"D:/renders/clip.mp4"') == str(Path("D:/renders/clip.mp4"))
+    assert mmx.extract_output_path("/tmp/voice.mp3") == str(Path("/tmp/voice.mp3"))
+    assert mmx.extract_output_path("Saved to: C:\\Temp\\out.png") == str(Path("C:\\Temp\\out.png"))
+
+
+def test_failed_call_never_reports_an_older_file_as_output(tmp_path: Path):
+    stale = tmp_path / "asset-old.jpg"
+    stale.write_bytes(b"old")
+    failing = lambda args: mmx.InvokeResult(action="image generate", args=list(args), exit_code=1, stderr="boom")  # noqa: E731
+    res = mmx.image_generate(prompt="x", output_dir=tmp_path, runner=failing, retry_on_transport_error=False)
+    assert not res.ok
+    assert res.output_path is None
+
+
+def test_successful_call_ignores_files_older_than_the_call(tmp_path: Path):
+    import os
+    import time
+
+    stale = tmp_path / "asset-old.jpg"
+    stale.write_bytes(b"old")
+    os.utime(stale, (time.time() - 3600, time.time() - 3600))
+
+    def _writes_new(args):
+        (tmp_path / "asset-new.jpg").write_bytes(b"new")
+        return mmx.InvokeResult(action="image generate", args=list(args), exit_code=0)
+
+    res = mmx.image_generate(prompt="x", output_dir=tmp_path, runner=_writes_new)
+    assert res.ok
+    assert Path(res.output_path).name == "asset-new.jpg"

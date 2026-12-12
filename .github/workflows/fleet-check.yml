@@ -1,0 +1,27 @@
+name: Fleet Check
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fleet-status:
+    # Siblings are tracked from the boilerplate only; derived projects skip this job.
+    if: github.repository == 'LegendaryLionMan/legendarylionman-webapp-boilerplate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check sibling lineage, releases and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python tools/boilerplate_upgrade.py fleet --markdown --discover --fail-on-drift | tee -a "$GITHUB_STEP_SUMMARY"

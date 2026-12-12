@@ -34,6 +34,7 @@ def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
         slug="aura-studio",
         description="Cross-device audio studio",
         dry_run=True,
+        resolve_revision=False,
     )
     assert dry["package"] == "aura_studio"
     assert (sandbox / "src" / "webapp_starter").is_dir()
@@ -48,6 +49,7 @@ def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
         version="0.1.0",
         without_mmx=True,
         dry_run=False,
+        resolve_revision=False,
     )
     assert applied["package"] == "aura_studio"
     assert (sandbox / "src" / "aura_studio" / "cli.py").is_file()
@@ -82,6 +84,55 @@ def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
     assert "Bootstrapped `aura-studio` v0.1.0" in testing_doc
 
     assert security_audit.scan_repo(sandbox) == []
+
+
+def test_security_audit_catches_escaped_and_forward_slash_windows_paths(tmp_path: Path):
+    # Built at runtime so this test file itself stays free of personal-looking paths.
+    def path_with(sep: str, user: str) -> str:
+        return "C:" + sep + "Users" + sep + user + sep + "app"
+
+    lines = [
+        path_with("\\\\", "jdoe"),  # escaped backslashes, as written in Python or JSON source
+        path_with("\\", "jdoe"),  # single backslashes
+        path_with("/", "jdoe"),  # forward slashes
+        path_with("\\\\", "<user>"),  # documentation placeholder: allowed
+    ]
+    (tmp_path / "sample.py").write_text("\n".join(f'p = "{line}"' for line in lines) + "\n", encoding="utf-8")
+    findings = security_audit.scan_repo(tmp_path)
+    assert [(f["line"], f["rule"]) for f in findings] == [
+        (1, "hardcoded_windows_user_path"),
+        (2, "hardcoded_windows_user_path"),
+        (3, "hardcoded_windows_user_path"),
+    ]
+
+
+def test_bootstrap_records_lineage_and_drops_the_sibling_showcase(tmp_path: Path):
+    sandbox = _copy_repo_for_bootstrap(tmp_path / "repo")
+    template_version = bootstrap._template_version(sandbox)
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    bootstrap.bootstrap_repo(
+        root=sandbox, name="Aura Studio", slug="aura-studio", description="d",
+        github_user="TestOrg", upstream_revision=revision,
+    )
+    status = json.loads((sandbox / "project-status.json").read_text(encoding="utf-8"))
+    assert status["boilerplate"] == {
+        "repo": "LegendaryLionMan/legendarylionman-webapp-boilerplate",
+        "version": template_version,
+        "revision": revision,
+        "synced_at": status["boilerplate"]["synced_at"],
+    }
+    assert status["github"]["repository"] == "TestOrg/aura-studio"
+
+    readme = (sandbox / "README.md").read_text(encoding="utf-8")
+    assert "Built with This Boilerplate" not in readme
+    assert "siblings:start" not in readme
+    assert "Boilerplate Lineage & Upgrades" in readme
+    assert json.loads((sandbox / "tools" / "siblings.json").read_text(encoding="utf-8"))["siblings"] == []
+
+    # Files that name the upstream boilerplate on purpose keep it.
+    engine = (sandbox / "tools" / "boilerplate_upgrade.py").read_text(encoding="utf-8")
+    assert 'DEFAULT_REPO = "LegendaryLionMan/legendarylionman-webapp-boilerplate"' in engine
+    assert 'TEMPLATE_PACKAGE = "webapp_starter"' in engine
 
 
 def test_install_harness_rules_is_idempotent_non_destructive_and_reversible(tmp_path: Path):

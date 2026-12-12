@@ -12,17 +12,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **PWA verification**: `tests/test_cli_and_bundler.py` checks manifest, icons and service-worker consistency plus the stripped bundle; `tests/test_e2e_browser.py` adds a live installability and offline-reload check.
 - `cli doctor` reports `pwa_ready`; `cli serve` serves `.webmanifest` as `application/manifest+json`.
 - `tests/test_project_hygiene.py::test_header_banner_corners_are_transparent` (skips when Pillow isn't installed).
+- **Built with This Boilerplate**: README showcase and `04. Documentation/PROJECTS.md` registry of public siblings (Pocket Fables, IA Leilões, Grundkenntnistest Zürich, Sonic Sounds), rendered from `tools/siblings.json` with `python tools/boilerplate_upgrade.py registry --write`.
+- **Related repos in every sibling**: `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --check|--write` renders the closing `Related repos` section of a sibling README (the boilerplate plus the other public siblings, between `<!-- related-repos:start -->` and `<!-- related-repos:end -->`, line endings of the working copy kept). `fleet` reports `ok`, `stale` or `missing` per sibling, and `fleet-check` fails on a missing or stale section.
+- **Boilerplate lineage & upgrades** (`tools/boilerplate_upgrade.py`, `tools/boilerplate-manifest.json`, `04. Documentation/BOILERPLATE-UPGRADES.md`): the contract shared with the M5Stack StopWatch Boilerplate — `version`, `adopt`, `upgrade --check/--plan/--apply`, `fleet` and `registry`. Upgrades rename upstream files like `bootstrap.py` did (`src/webapp_starter/` → `src/<package>/`) and merge each with `git merge-file`; upstream tags are fetched into `refs/boilerplate/tags/*` so they never clash with a project's own release tags. Lineage blocks in list form or with Portuguese keys are read too.
+- `tools/bootstrap.py` records the `boilerplate` lineage (repo, version, tag commit, date) and `github.repository` in `project-status.json`, and drops the boilerplate's sibling showcase from the new project's README.
+- Skills `boilerplate-upgrade` and `boilerplate-contribute`, the *Boilerplate Learning Proposal* issue template, and `01. Planning/PROJECT-REVIEW.md` (review of the four siblings).
+- GitHub automation: `.github/workflows/fleet-check.yml` (weekly sibling lineage/CI report, boilerplate repo only), `.github/workflows/release.yml` (attaches the standalone offline HTML to every release), `.github/dependabot.yml` (GitHub Actions + pip), `.gitattributes` (LF, binary assets, Linguist hints), and a private security-advisory link in the issue chooser.
+- `tests/test_boilerplate_upgrade.py`: lineage parsing, manifest coverage of every tracked file, registry sync, and end-to-end upgrades against throwaway Git repositories.
 
 ### Changed
 - `bundler.py` removes the `<!-- PWA-BEGIN -->` … `<!-- PWA-END -->` blocks of `site/index.html`, so the standalone offline HTML stays a pure single file.
 - `tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest` for newly instantiated projects.
-- The Playwright E2E suite now serves `site/` through the `cli serve` handler.
+- The Playwright E2E suite now serves `site/` through the `cli serve` handler; `tools/qa_capture.py` does too (correct manifest MIME type).
+- CI (`ci.yml`): least-privilege `permissions`, `concurrency`, pip cache, manual runs, a Ubuntu py3.11/py3.13 + Windows py3.13 matrix with the `[dev]` extras (Pillow-based icon and banner tests no longer skip), and a separate `browser` job that installs Chromium and runs the Playwright E2E + PWA installability suite, which CI never ran before.
+- `pyproject.toml` uses the SPDX `license = "MIT"` + `license-files` form (setuptools ≥ 77); the table form is deprecated and setuptools stops accepting it on 2027-02-18.
+- The service worker also registers on `[::1]` and `*.localhost` development hosts.
+- `tests/test_project_hygiene.py` checks the version pill of `site/index.html` and the CHANGELOG release heading too.
+- `SECURITY.md` points to GitHub private vulnerability reporting; blank issues are disabled in favor of the templates.
 
 ### Fixed
+- `tools/security_audit.py` missed Windows profile paths written with escaped backslashes (as in Python or JSON source) and reported forward-slash paths under the macOS rule; both now count as `hardcoded_windows_user_path`.
+- `mmx.extract_output_path()` dropped the drive letter of a bare Windows path line (`C:\Temp\out.png` → `\Temp\out.png`).
+- `mmx` calls that failed still reported the newest file of the output folder (left over from an earlier run) as their output; the fallback now runs only for successful calls and only considers files written during the call.
 - `tools/render_branding.py` painted the page dark behind the rounded banner card and saved an opaque PNG, so `header-banner.png` showed black wedges outside its corners on GitHub's light theme. The page background is now transparent and the screenshot uses `omit_background=True`; the banner was re-rendered.
 
 ### Upgrade notes for derived projects
 - Copy `site/manifest.webmanifest`, `site/sw.js` and `site/icons/` (or run `python tools/render_icons.py`), add the two `PWA-BEGIN`/`PWA-END` blocks to `site/index.html`, strip them in your bundler, and map `.webmanifest` to `application/manifest+json` in your dev server. Installing as an app requires HTTPS or `localhost`.
+- Record your lineage once: `python tools/boilerplate_upgrade.py adopt --version 1.0.1` (projects bootstrapped from `v1.0.1` with a hand-written or list-shaped `boilerplate` block can run it too; other boilerplates in a list are kept). From then on `upgrade --check` / `--apply` bring in managed fixes.
+- The security-audit and `mmx.py` fixes are in managed files: `upgrade --apply` merges them into `tools/security_audit.py` and `src/<package>/mmx.py`. Re-run `python tools/security_audit.py` afterwards — it may now flag escaped Windows profile paths that slipped through before.
+- `pyproject.toml` is project-owned: switch `license = { text = "MIT" }` to `license = "MIT"` + `license-files = ["LICENSE"]` and require `setuptools>=77` before 2027-02-18.
 - Apply the same two-line change to your `tools/render_branding.py` (`background: transparent` on `html, body` and `omit_background=True` on `page.screenshot`), then re-run `python tools/render_branding.py`.
 
 ## [v1.0.1] - 2026-12-09

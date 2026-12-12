@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security or privacy issue in **WebApp Starter** (`legendarylionman-webapp-boilerplate`), please contact the maintainer directly rather than filing a public GitHub issue.
+If you discover a security or privacy issue in **WebApp Starter** (`legendarylionman-webapp-boilerplate`), please report it privately through the repository's **Security → Report a vulnerability** form (GitHub private vulnerability reporting) rather than filing a public issue.
 
 ## Threat Model
 

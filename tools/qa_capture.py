@@ -10,7 +10,6 @@ Offline HTML Bundle (1280x800), asserting:
 from __future__ import annotations
 
 import functools
-import http.server
 import socketserver
 import sys
 import threading
@@ -24,10 +23,13 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from webapp_starter.bundler import build_standalone_html  # noqa: E402
+from webapp_starter.cli import _LocalStaticHandler  # noqa: E402
 from webapp_starter.paths import DIST_DIR, QA_SCREENSHOTS_DIR, SITE_DIR  # noqa: E402
 
 
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+class _QuietHandler(_LocalStaticHandler):
+    """The dev server of `cli serve` (manifest served as application/manifest+json), without request logging."""
+
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
 
