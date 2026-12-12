@@ -12,7 +12,7 @@ Usage:
     python tools/render_icons.py [--out site/icons] [--accent "#f0c53c"]
 
 Re-run after changing the brand mark in `site/index.html` or the accent color, then
-bump `CACHE` in `site/sw.js` so that installed copies fetch the new icons.
+bump `VERSION` in `site/sw.js` so that installed copies fetch the new icons.
 """
 from __future__ import annotations
 

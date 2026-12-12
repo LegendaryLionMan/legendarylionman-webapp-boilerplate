@@ -70,13 +70,14 @@ python -m webapp_starter.cli status
 python -m webapp_starter.cli status --stage 02 --focus "Build primary workspace view"
 # A malformed or schema-invalid project-status.json is reported (exit 1) and never overwritten
 
-# Verify Python, paths, site/, and optional MiniMax mmx 1.0.31+
-python -m webapp_starter.cli doctor
+# Verify Python, paths, project-status.json, the manifest, icons, the service worker shell
+# and optional MiniMax mmx (installed vs supported 1.0.31+); --strict exits 1 on any failing check
+python -m webapp_starter.cli doctor --strict
 
 # Run local dev server (strictly http://127.0.0.1:8765/)
 python -m webapp_starter.cli serve --port 8765
 
-# Build a 100% standalone offline HTML bundle in dist/
+# Build a 100% standalone offline HTML bundle in dist/ (fails loudly on anything it cannot inline)
 python -m webapp_starter.cli build
 
 # Re-render 04. Documentation/header-banner.png after editing tools/branding.json
@@ -90,8 +91,18 @@ python tools/render_icons.py --accent "#f0c53c"
 
 Once `site/` is deployed over HTTPS (or served locally with `python -m webapp_starter.cli serve`), Chrome and Edge offer **Install app** / **Add to Home screen**, and iOS Safari offers **Add to Home Screen**. `site/sw.js` precaches the shell, so the installed app also opens without a connection.
 
-- Raise `CACHE` in `site/sw.js` after changing shell files, so installed copies fetch the new version.
+- Raise `VERSION` in `site/sw.js` after changing shell files, so installed copies fetch the new version. Each app only touches its own caches (named after its slug and path), so several apps on one origin keep working offline side by side.
 - `tools/bootstrap.py` rewrites `name`, `short_name` and `description` in `site/manifest.webmanifest`; the icons keep the template brand mark until you re-run `tools/render_icons.py`.
+
+### What the Offline Bundle Supports
+
+`cli build` inlines a small, fixed subset and refuses everything else, so a build never ships a file that silently fetches or breaks:
+
+- `<link rel="stylesheet">` in any attribute order. Its `media`, `title`, `id`, `class` and `nonce` are kept, and relative `url(...)` images and fonts in the CSS become `data:` URIs.
+- `<script src>` with its `type="module"`, `nomodule`, `id` and `data-*` attributes. `defer`/`async` work only on module scripts: put classic scripts at the end of `<body>`. Inlined scripts must be self-contained: no `import` of other files.
+- `<img src>`. A `?query` or `#fragment` on a local file is ignored.
+- **Refused:** external or protocol-relative (`//cdn…`) references, `@import`, `srcset`, bare `image-set()` strings, `<source>`/`poster` media, `preload`/`icon` links outside the PWA block, alternate or `disabled` stylesheets, `ping`, `xlink:href`, a `<meta>` refresh, `import` left in scripts, and files outside `site/`.
+- Markup inside comments, scripts, `<textarea>` and `<title>` is never rewritten. `fetch()` or `new Worker()` calls in your code cannot be detected: keep them out of offline builds.
 
 ---
 

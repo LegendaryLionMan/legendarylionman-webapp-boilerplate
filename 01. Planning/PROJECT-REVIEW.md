@@ -31,6 +31,8 @@ Snapshot of the four public repositories in [`tools/siblings.json`](../tools/sib
 | Standard lineage block | OK (`adopt` drops the `v` prefix) | Run `adopt --version 1.0.1` (keeps the StopWatch entry) | Run `adopt` if it should track upgrades | Needs `project-status.json` first |
 | CI on Windows + browser E2E job | Worth adopting (`ci.yml` is a merge file) | Has its own verify workflow | Has its own | Failing on Linux: `tests/test_singleton.py` passes `creationflags` (Windows-only) |
 | Branch protection on the default branch | Missing | Present | Missing | Missing |
+| Service worker owns only its own caches (B01): every Pages site of the owner shares the origin `legendarylionman.github.io` | Partly: cleanup is already scoped (`key.startsWith('pocket-fables-')`), but reads use the global `caches.match` and runtime writes are not awaited. Port the scoped reads and `event.waitUntil` | n/a (no service worker) | **Affected**: `play/sw.js` deletes **every** other cache on activation, so opening the quiz empties Pocket Fables' offline copy. Port the scoped `site/sw.js` (cache name `<slug>:<scope>:vN`, delete only its own) | n/a (local server app) |
+| Offline bundle subset (B08) and `doctor --strict` (B10) | `bundler.py` is a merge file: compare with its own HTML builder | n/a | Own Node tools | n/a |
 
 ## Findings for the StopWatch boilerplate
 

@@ -15,7 +15,7 @@ Execute this full verification loop before committing, handing off to another ag
 
 ```powershell
 python -m webapp_starter.cli status
-python -m webapp_starter.cli doctor
+python -m webapp_starter.cli doctor --strict
 python -m webapp_starter.cli build
 python -m pytest tests/ -q
 python tools/qa_capture.py

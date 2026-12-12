@@ -184,3 +184,56 @@ def test_last_release_tag_ignores_inherited_boilerplate_tags():
     assert ar.last_release_tag(["v1.0.0", "v1.1.0"], "0.1.0") is None  # first release of the project
     assert ar.last_release_tag([], "1.0.0") is None
     assert ar.last_release_tag(["rel-2.0.0", "rel-1.0.0"], "2.0.0", prefix="rel-") == "rel-2.0.0"
+
+
+def test_check_tag_accepts_only_the_released_version(tmp_path: Path):
+    cfg = ar.load_config(REPO_ROOT)
+    paths = {cfg["version_file"]["path"], *(f["path"] for f in cfg["files"]), cfg["changelog"]["path"]}
+    for rel in paths:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / rel, tmp_path / rel)
+    old = ar.read_version(cfg, tmp_path)
+    new = ar.next_version(old, "patch")
+    prefix = cfg["tag_prefix"]
+
+    assert ar.tag_mismatches(cfg, tmp_path, "main") == [f"'main' is not a release tag ({prefix}MAJOR.MINOR.PATCH)"]
+    assert ar.tag_mismatches(cfg, tmp_path, f"{prefix}{new}-rc1")
+    stale = ar.tag_mismatches(cfg, tmp_path, f"{prefix}{new}")  # the tag is ahead of the files
+    assert stale and any(cfg["version_file"]["path"] in p for p in stale) and any("CHANGELOG" in p for p in stale)
+
+    ar.apply_version(cfg, tmp_path, old, new, DAY)
+    cl = cfg["changelog"]
+    text = (tmp_path / cl["path"]).read_text(encoding="utf-8")
+    (tmp_path / cl["path"]).write_text(ar.roll_changelog(text, cl, new, DAY, [{"number": 1, "title": "x"}]), encoding="utf-8")
+    assert ar.tag_mismatches(cfg, tmp_path, f"{prefix}{new}") == []
+
+    # regex entries (supported by apply_version) are checked too; date-only ones are skipped
+    (tmp_path / "about.txt").write_text(f"Version {new} (2026-01-02)\n", encoding="utf-8")
+    regex_cfg = {**cfg, "files": [
+        *cfg["files"],
+        {"path": "about.txt", "regex": r"Version \S+", "replace": "Version {version}"},
+        {"path": "about.txt", "regex": r"\(\d{4}-\d\d-\d\d\)", "replace": "({date})"},
+    ]}
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == []
+    (tmp_path / "about.txt").write_text(f"Version {old} (2026-01-02)\n", encoding="utf-8")
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == [
+        f"about.txt: regex 'Version \\\\S+' matches text without {new}"
+    ]
+
+
+def test_release_workflow_runs_only_on_a_verified_tag():
+    text = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    on_block = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    # No push-tag or published-release trigger: those would publish without the checks below.
+    assert [line.strip() for line in on_block.splitlines() if line.startswith("  ") and not line.startswith("   ")] == ["workflow_dispatch:"]
+    assert "\npermissions:\n  contents: read\n" in text
+    assert "cancel-in-progress: false" in text
+    verify, publish = text.split("\n  verify:\n", 1)[1].split("\n  publish:\n", 1)
+    assert "contents: write" not in verify and "permissions:\n      contents: write" in publish
+    assert "needs: verify" in publish
+    assert "ref: refs/tags/${{ steps.tag.outputs.tag }}" in verify
+    assert "github.ref }}" not in text  # never falls back to a branch
+    assert 'tools/auto_release.py check-tag "$TAG"' in verify
+    assert '[[ "$TAG" =~ ^v[0-9]+' in verify and "grep -E" not in verify  # grep matches per line
+    assert 'pytest tests/ -q -m "not browser"' in verify
+    assert "moved from" in publish and "--verify-tag" in publish
