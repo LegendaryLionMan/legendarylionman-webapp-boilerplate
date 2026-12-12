@@ -386,6 +386,11 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         render_banner=args.render_banner,
     )
+    result["github_setup"] = [
+        "Protect the default branch: pull request + required CI checks.",
+        "Add the repository secret RELEASE_TOKEN (owner's fine-grained token: Contents, Pull requests, Workflows read/write).",
+        "Steps: 05. Go-Live/RELEASE.md section 0. Enter the token on GitHub yourself, never in a chat.",
+    ]
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
 

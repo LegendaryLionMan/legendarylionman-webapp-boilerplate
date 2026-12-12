@@ -43,6 +43,13 @@ python tools/bootstrap.py --name "Budget Tracker" --slug budget-tracker --descri
 ```
 This sets `data-mmx-enabled="false"` in `site/index.html` so the optional MiniMax panels stay hidden while `mmx.py` remains cleanly dormant if you ever opt in later.
 
+### Connecting Release on Merge (Once per Repository)
+Every pull request merged into the default branch is released automatically by `.github/workflows/auto-release.yml`. On GitHub, once per repository:
+1. Protect the default branch (pull request + required CI checks).
+2. Add the repository secret **`RELEASE_TOKEN`**: the owner's fine-grained personal access token with **Contents**, **Pull requests** and **Workflows** read and write. Reuse one token for all your repositories by adding each new repository to it.
+
+Full steps, including the phone-browser route and what happens when the token expires: [`05. Go-Live/RELEASE.md` § 0](../05.%20Go-Live/RELEASE.md#0-one-time-github-setup-new-repository). Enter the token yourself on GitHub — never paste it into an AI chat.
+
 ---
 
 ## 3. Running, Bundling & Customizing Branding

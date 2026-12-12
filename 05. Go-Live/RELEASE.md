@@ -1,6 +1,19 @@
 # Go-Live & Release Checklist
 
-Use this checklist before tagging and publishing a release to GitHub (`origin`).
+Set up a new repository once with section 0; after that, every merged pull request is released automatically (section 2).
+
+## 0. One-Time GitHub Setup (New Repository)
+
+Do this once, right after creating the repository on GitHub (it works from a phone browser too). An AI harness cannot do it for you: tokens and secrets are entered by the owner only — never paste a token into a chat, an issue or a file.
+
+1. **Protect the default branch** — Settings → Branches → *Add branch protection rule* for `main` (or `master`): *Require a pull request before merging* (0 approvals), *Require status checks to pass* with *Require branches to be up to date*, the CI job names as required checks (here: `verify (ubuntu-latest, py3.11)`, `verify (ubuntu-latest, py3.13)`, `verify (windows-latest, py3.13)`, `browser E2E (Playwright, Chromium)`), and *Do not allow bypassing the above settings*.
+2. **Give the release workflow the owner's token** — one fine-grained personal access token serves all of the owner's repositories:
+   - First repository: create it at <https://github.com/settings/personal-access-tokens/new> → *Only select repositories* → the repository → Repository permissions **Contents**, **Pull requests** and **Workflows**: *Read and write*. Copy it (GitHub shows it once).
+   - Later repositories: open the existing token at <https://github.com/settings/personal-access-tokens>, add the new repository under *Repository access* and save (the value stays the same; if you no longer have it, *Regenerate token* and update the secret in every repository).
+   - Save it as the repository secret **`RELEASE_TOKEN`**: Settings → Secrets and variables → Actions → *New repository secret* (or `gh secret set RELEASE_TOKEN -R <owner>/<repo>`, which asks for the value without echoing it). A repository secret, not an environment secret: the workflow reads it without an environment, and personal accounts have no secrets shared between repositories.
+   - Check: `gh secret list -R <owner>/<repo>` lists `RELEASE_TOKEN` (the value is never shown).
+3. **Fallback without the token** — Settings → Actions → General → *Workflow permissions* → *Allow GitHub Actions to create and approve pull requests*. The release workflow then opens the release pull request with `GITHUB_TOKEN`, warns, and GitHub holds its checks until the owner clicks *Approve and run workflows* on every release.
+4. **When the token expires** — releases fall back to step 3 (the run shows a warning). Regenerate the token and update `RELEASE_TOKEN` in every repository listed on the token.
 
 ## 1. Repository & Hygiene Readiness
 

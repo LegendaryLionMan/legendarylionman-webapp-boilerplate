@@ -62,6 +62,8 @@ python tools/bootstrap.py --name "Aura Studio" --slug aura-studio --description 
 pip install -e ".[dev]"
 ```
 
+Then, once on GitHub, protect the default branch and add the **`RELEASE_TOKEN`** repository secret so every merged pull request is released automatically — step by step in [`05. Go-Live/RELEASE.md` § 0](05.%20Go-Live/RELEASE.md#0-one-time-github-setup-new-repository).
+
 ### 2. Develop, Bundle & Verify Locally
 
 ```powershell
