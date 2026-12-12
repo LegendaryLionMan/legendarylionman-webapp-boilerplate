@@ -52,11 +52,11 @@ flowchart LR
 
 | Check | Command | What It Enforces |
 | :--- | :--- | :--- |
-| **Unit & Hygiene Tests** | `python -m pytest tests/ -q -m "not browser"` | `mmx.py` flags/models, `bundler.py`, `cli.py`, `bootstrap.py`, `install_harness_rules.py`, repo-root tidiness allowlist, UTF-8/NUL-byte check, version parity, `.agents/skills/` ↔ `.github/skills/` byte parity |
+| **Unit & Hygiene Tests** | `python -m pytest tests/ -q -m "not browser"` | `mmx.py` flags/models, `bundler.py`, `cli.py`, `bootstrap.py`, `install_harness_rules.py`, data safety (`test_data_safety.py`: bootstrap preflight/rollback/escaping, status-file validation, byte-exact harness-rule round trips, redacted audit output), repo-root tidiness allowlist, UTF-8/NUL-byte check, version parity, `.agents/skills/` ↔ `.github/skills/` byte parity |
 | **Playwright E2E Suite** | `python -m pytest tests/ -q -m browser` | Live `site/` + standalone `dist/` bundle across `360×800`, `390×844`, `768×1024`, `1024×768`, `1280×800`, `1440×900` (0 console errors, 0px overflow, `>= 44px` tap targets, zero external network requests in bundle) |
 | **PWA Installability** | `python -m pytest tests/test_e2e_browser.py -q -m browser` | Manifest link, service worker activation, precached shell, and offline reload of `site/` |
 | **Deterministic QA Shots** | `python tools/qa_capture.py` | Regenerates all 6 screenshots in `qa_screenshots/` with layout hygiene assertions |
-| **Secret & Path Audit** | `python tools/security_audit.py` | 0 API keys, private keys, credentialed URIs, or hardcoded user profile paths |
+| **Secret & Path Audit** | `python tools/security_audit.py` | 0 API keys, private keys, credentialed URIs, or hardcoded user profile paths; findings show rule + file:line, never the matched text |
 | **Lineage &amp; Upgrade Engine** | `python -m pytest tests/test_boilerplate_upgrade.py -q` | Lineage parsing (standard, list, Portuguese keys), manifest coverage of every tracked file, registry ↔ README/PROJECTS sync, the `Related repos` block of a sibling README, and end-to-end `upgrade --check/--plan/--apply` against throwaway Git repos (renamed package, clashing project tags, conflicts) |
 | **GitHub Actions CI** | `.github/workflows/ci.yml` | `verify` matrix (Ubuntu py3.11 + py3.13, Windows py3.13) with dev extras: CLI, lineage/registry check, unit/hygiene tests, `security_audit.py`; separate `browser` job runs the Playwright E2E + PWA installability suite |
 | **Release &amp; Fleet Workflows** | `.github/workflows/release.yml`, `fleet-check.yml` | Tag push / published release attaches `dist/*-standalone.html`; weekly fleet check fails when a derived sibling lags behind the latest release or a sibling's `Related repos` section is missing or stale |

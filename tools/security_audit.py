@@ -1,4 +1,8 @@
-"""tools/security_audit.py — Portable secret, private-key & hardcoded user-path scanner."""
+"""tools/security_audit.py — Portable secret, private-key & hardcoded user-path scanner.
+
+Findings name the rule, the relative file and the line only: the matched text (a secret or
+a personal path) is never stored or printed, so CI logs and chat transcripts stay clean.
+"""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +28,7 @@ ALLOWED_PLACEHOLDER_USERS = {
     "alice", "bob", "runner", "vscode", "codespace", "developer", "...",
 }
 
-SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+CONTENT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "api_key_or_token",
         re.compile(
@@ -45,7 +49,7 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
 ]
 
-USER_PATH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+PATH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     # One or two backslashes (escaped in JSON / Python strings) or a forward slash after the drive.
     (
         "hardcoded_windows_user_path",
@@ -101,27 +105,34 @@ def scan_repo(root: Path = REPO_ROOT) -> list[dict[str, object]]:
             continue
 
         for lineno, line in enumerate(text.splitlines(), start=1):
-            for rule, pat in SECRET_PATTERNS:
-                match = pat.search(line)
-                if match:
-                    findings.append({
-                        "file": rel.as_posix(),
-                        "line": lineno,
-                        "rule": rule,
-                        "snippet": match.group(0)[:36],
-                    })
-            for rule, pat in USER_PATH_PATTERNS:
+            for rule, pat in CONTENT_PATTERNS:
+                if pat.search(line):
+                    findings.append({"file": rel.as_posix(), "line": lineno, "rule": rule})
+            for rule, pat in PATH_PATTERNS:
                 for match in pat.finditer(line):
                     user_seg = match.group(1).strip().strip(".,;:")
                     if user_seg.lower() in ALLOWED_PLACEHOLDER_USERS or user_seg.startswith("<"):
                         continue
-                    findings.append({
-                        "file": rel.as_posix(),
-                        "line": lineno,
-                        "rule": rule,
-                        "snippet": match.group(0)[:40],
-                    })
+                    findings.append({"file": rel.as_posix(), "line": lineno, "rule": rule})
+                    break  # one finding per rule and line is enough to locate it
     return findings
+
+
+# Printed instead of the rule id: fixed text only, nothing derived from what was scanned.
+RULE_LABELS = {
+    "api_key_or_token": "api_key_or_token (API key or access token)",
+    "private_key_block": "private_key_block (PEM private key)",
+    "credentialed_db_uri": "credentialed_db_uri (database URL with a password)",
+    "hardcoded_windows_user_path": "hardcoded_windows_user_path",
+    "hardcoded_macos_user_path": "hardcoded_macos_user_path",
+    "hardcoded_linux_user_path": "hardcoded_linux_user_path",
+}
+
+
+def format_finding(finding: dict[str, object]) -> str:
+    """One report line: fixed rule label, relative path and line number (never the matched text)."""
+    label = RULE_LABELS.get(str(finding["rule"]), "finding")
+    return f"  [{label}] {finding['file']}:{int(finding['line'])}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -133,7 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     if findings:
         print(f"SECURITY AUDIT FAILED ({len(findings)} finding(s)):")
         for f in findings:
-            print(f"  [{f['rule']}] {f['file']}:{f['line']} -> {f['snippet']}")
+            print(format_finding(f))
+        print("The matched text is not shown: open each file at that line to review it.")
         return 1
 
     print("SECURITY AUDIT PASSED: 0 secrets, private keys, or hardcoded user paths found.")

@@ -13,6 +13,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -42,19 +43,70 @@ class _LocalStaticHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def _load_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict[str, str] | None:
-    if not status_path.is_file():
+class ProjectStatusError(ValueError):
+    """project-status.json exists but cannot be used (unreadable, malformed or schema-invalid)."""
+
+
+STATUS_STRING_KEYS = ("name", "slug", "kind", "stage", "focus")
+STATUS_REQUIRED_KEYS = ("name", "slug")  # every status file the boilerplate writes carries these
+
+
+def read_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
+    """Return the status object, ``None`` when the file is absent, or raise ProjectStatusError."""
+    if not status_path.exists():
         return None
     try:
-        data = json.loads(status_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(status_path.read_bytes().decode("utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ProjectStatusError(f"{status_path}: unreadable ({exc})") from exc
+    except json.JSONDecodeError as exc:
+        raise ProjectStatusError(f"{status_path}: malformed JSON ({exc})") from exc
+    if not isinstance(data, dict):
+        raise ProjectStatusError(f"{status_path}: expected a JSON object, found {type(data).__name__}")
+    missing = [key for key in STATUS_REQUIRED_KEYS if key not in data]
+    if missing:
+        raise ProjectStatusError(f"{status_path}: missing required key(s) {', '.join(map(repr, missing))}")
+    for key in STATUS_STRING_KEYS:
+        if key in data and not isinstance(data[key], str):
+            raise ProjectStatusError(f"{status_path}: {key!r} must be a string")
+    if "stage" in data and data["stage"] not in VALID_STAGES:
+        raise ProjectStatusError(f"{status_path}: stage {data['stage']!r} is not one of {', '.join(VALID_STAGES)}")
+    return data
+
+
+def _load_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
+    """Lenient read for diagnostics: ``None`` when the file is absent or invalid."""
+    try:
+        return read_project_status(status_path)
+    except ProjectStatusError:
         return None
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        tmp.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)  # gone after a successful replace; removes the leftover otherwise
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    """Show or update project-status.json.
+
+    An absent file is created (with defaults) only when ``--stage`` or ``--focus`` asks for an
+    update. A file that exists but is unreadable, malformed or schema-invalid (not an object,
+    ``name`` or ``slug`` missing, a known key that is not a string, an unknown stage) is never
+    replaced: the command fails and the original bytes stay as they were. A failed write leaves
+    no temp file behind and is reported as an error.
+    """
     status_path = Path(args.file) if getattr(args, "file", None) else PROJECT_STATUS_PATH
-    data = _load_project_status(status_path) or {
+    try:
+        stored = read_project_status(status_path)
+    except ProjectStatusError as exc:
+        print(f"ERROR: {exc}. Fix the file by hand (it was not changed).", file=sys.stderr)
+        return 1
+    data = dict(stored) if stored is not None else {
         "name": APP_NAME,
         "slug": APP_SLUG,
         "kind": "project",
@@ -72,7 +124,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         data["focus"] = args.focus.strip()
         changed = True
     if changed:
-        status_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        try:
+            _write_json_atomic(status_path, data)
+        except OSError as exc:
+            print(f"ERROR: {status_path}: could not be written ({exc}); it was not changed.", file=sys.stderr)
+            return 1
 
     stage = str(data.get("stage", "00"))
     stage_dir = LIFECYCLE_DIRS.get(stage)
@@ -80,6 +136,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         **data,
         "stage_dir": str(stage_dir) if stage_dir else None,
         "status_file": str(status_path),
+        "status_file_exists": status_path.exists(),
     }
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0

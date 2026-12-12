@@ -15,6 +15,7 @@
     "src/webapp_starter/__main__.py",
     "tests/test_boilerplate_upgrade.py",
     "tests/test_bootstrap.py",
+    "tests/test_data_safety.py",
     "tests/test_mmx.py",
     ".agents/skills/**",
     ".github/skills/**",
