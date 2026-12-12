@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.0] - 2026-12-12
+
 ### Added
 - **One-time GitHub setup** for new repositories (`05. Go-Live/RELEASE.md` § 0, linked from the README quick start, the user manual and `bootstrap.py`'s `github_setup` output): branch protection, the `RELEASE_TOKEN` secret (one owner token reused across repositories, phone-browser route, expiry), and the approval fallback without it.
 - **Release on merge** for every repository built from the boilerplate: `.github/workflows/auto-release.yml` + `tools/auto_release.py` (managed) and the project's `tools/release.json` (project-owned). Every merged pull request publishes a release — 1–4 PRs → patch, 5+ → minor, major only by the owner (`bump: major`). The workflow bumps every configured version field, rolls the CHANGELOG (with the list of PRs), opens the `release/vX.Y.Z` pull request, waits for its required checks, merges it, tags the merge commit and starts the publish workflows. `tests/test_auto_release.py` covers the rule, version files and CHANGELOG formats.
@@ -49,6 +51,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The security-audit and `mmx.py` fixes are in managed files: `upgrade --apply` merges them into `tools/security_audit.py` and `src/<package>/mmx.py`. Re-run `python tools/security_audit.py` afterwards — it may now flag escaped Windows profile paths that slipped through before.
 - `pyproject.toml` is project-owned: switch `license = { text = "MIT" }` to `license = "MIT"` + `license-files = ["LICENSE"]` and require `setuptools>=77` before 2027-02-18.
 - Apply the same two-line change to your `tools/render_branding.py` (`background: transparent` on `html, body` and `omit_background=True` on `page.screenshot`), then re-run `python tools/render_branding.py`.
+
+### Pull requests
+- docs: require README banner, QA gallery & boilerplate lineage globally (#1)
+- fix(branding): transparent corners on the header banner (#2)
+- feat(pwa): make the deployed site installable as an app (#3)
+- feat: Built with This Boilerplate, sibling upgrades & CI hardening (#4)
+- Release on every merged PR for all boilerplate repositories (#5)
+- fix(release): open release PRs with RELEASE_TOKEN so their checks run (#7)
 
 ## [v1.0.1] - 2026-12-09
 
