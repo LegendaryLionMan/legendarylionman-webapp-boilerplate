@@ -13,7 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - A tap outside the card closes it. Focus returns to the opener, or to the main area when the opener is gone.
 - **The inspector drawer no longer strands focus or blocks the desktop (B13).**
   - Closed below 1200px, it is `inert`. Before, Tab landed on its off-screen close button.
-  - Open, it takes focus and makes the rest of the page `inert`, with scroll locked. Closing returns focus to the trigger.
+  - Open, it takes focus and makes the rest of the page `inert`, with scroll locked. The backdrop stays live, so a tap beside the drawer closes it. Closing returns focus to the trigger.
   - Resizing across 1200px in either direction resets its class, backdrop, `aria-expanded`, `inert`, scroll lock and focus. Before, a drawer open at 390px left a backdrop covering the 1440px desktop.
 - **Text contrast reaches 4.5:1 in every theme (B14).** Each theme keeps its identity:
   - Daylight Slate `--sky` `#0284c7` → `#0369a1` (labels, pills, code: 3.91 → 5.4:1 or more);

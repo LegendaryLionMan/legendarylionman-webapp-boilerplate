@@ -233,7 +233,10 @@
     inspector.toggleAttribute("inert", isDrawerMode() && !drawerOpen);
     /* An open drawer is modal: the rest of the page cannot be reached or scrolled. */
     drawerInerted.forEach(function (el) { el.removeAttribute("inert"); });
-    drawerInerted = drawerOpen ? outside(inspector).filter(function (el) { return !el.hasAttribute("inert"); }) : [];
+    /* The backdrop stays live: tapping it is how a pointer closes the drawer. It holds nothing focusable. */
+    drawerInerted = drawerOpen ? outside(inspector).filter(function (el) {
+      return el !== backdrop && !el.hasAttribute("inert");
+    }) : [];
     drawerInerted.forEach(function (el) { el.setAttribute("inert", ""); });
     document.body.classList.toggle("has-drawer-open", drawerOpen);
     if (drawerOpen && !wasOpen) {

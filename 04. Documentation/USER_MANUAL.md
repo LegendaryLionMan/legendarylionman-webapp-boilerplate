@@ -117,7 +117,7 @@ Once `site/` is deployed over HTTPS (or served locally with `python -m webapp_st
 | `←` / `→`, `Home` / `End` | Move between the view tabs (top tabs or mobile dock) and select them; Tab reaches only the selected tab |
 | `Esc` | Close the uppermost open layer only: the dialog, then the inspector drawer, then a toast |
 
-The inspector drawer (below 1200px) is modal while open: focus moves into it and the page behind it cannot be reached or scrolled. When it is closed it is out of the Tab order entirely. Resizing across 1200px closes the drawer and docks the inspector cleanly.
+The inspector drawer (below 1200px) is modal while open: focus moves into it and the page behind it cannot be reached or scrolled; tap beside it or press Esc to close it. When it is closed it is out of the Tab order entirely. Resizing across 1200px closes the drawer and docks the inspector cleanly.
 
 ### Running a MiniMax Prompt Exactly as Typed
 

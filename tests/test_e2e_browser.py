@@ -585,6 +585,16 @@ def test_inspector_drawer_is_inert_when_closed_and_reconciles_on_resize(servers:
         assert _active(page) == "inspector-toggle-btn"
         assert not page.evaluate("document.getElementById('main-workspace').inert")
 
+        # A real pointer tap on the backdrop (hit-tested, not a synthetic click) closes it.
+        page.click("#inspector-toggle-btn")
+        box = page.locator("#right-inspector").bounding_box()
+        assert box and box["x"] > 40, "the drawer leaves backdrop visible on its left"
+        assert page.evaluate("document.elementFromPoint(20, 400).id") == "drawer-backdrop"
+        page.mouse.click(20, 400)
+        page.wait_for_timeout(100)
+        assert not page.evaluate("document.getElementById('right-inspector').classList.contains('is-open')")
+        assert _active(page) == "inspector-toggle-btn"
+
         # Open, then widen to the docked layout: nothing of the drawer is left over.
         page.click("#inspector-toggle-btn")
         page.set_viewport_size({"width": 1440, "height": 900})
