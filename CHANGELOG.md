@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.5] - 2026-12-12
+
 ### Fixed
 - **The help dialog owns the keyboard (B12).** It is now a native `<dialog>` opened with `showModal()`.
   - Before, `2` and `T` changed the view and theme behind it, and Shift+Tab reached the dock. Now no shortcut reaches the page while it is open, and Tab/Shift+Tab wrap inside it.
@@ -41,6 +43,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   
   Then run `pytest -m browser`: the width sweep reports any remaining contrast or target problem in your own views.
 - `src/<package>/mmx.py` is managed: `default_run` now bypasses npm's `mmx.cmd` on Windows. No action is needed unless you set `<PACKAGE>_MMX_CMD` to a custom `.cmd` wrapper; those are left as they are.
+
+### Pull requests
+- fix: modal help dialog, inert inspector drawer, contrast, ARIA tabs, exact MiniMax prompts (W5: B12–B16) (#13)
 
 ## [v1.1.4] - 2026-12-12
 
