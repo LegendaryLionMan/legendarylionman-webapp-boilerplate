@@ -10,6 +10,7 @@ The portable Python core (`paths.py`, `bundler.py`, `cli.py`) and zero-build cro
 | **MiniMax `mmx 1.0.31+` Multimodal AI** | Optional (opt-in / `--without-mmx` to hide UI) | [`src/webapp_starter/mmx.py`](../src/webapp_starter/mmx.py) | `python -m pytest tests/test_mmx.py -q` and `python -m webapp_starter.cli doctor --require-mmx` |
 | **Installable PWA (Manifest, Service Worker & Icons)** | Core (default) | [`site/manifest.webmanifest`](../site/manifest.webmanifest), [`site/sw.js`](../site/sw.js), [`site/icons/`](../site/icons/), [`tools/render_icons.py`](../tools/render_icons.py) | `python tools/render_icons.py` and `python -m pytest tests/test_e2e_browser.py -q` |
 | **Branding Banner Renderer** | Optional tooling | [`tools/render_branding.py`](../tools/render_branding.py), [`tools/branding.json`](../tools/branding.json) | `python tools/render_branding.py` |
+| **Boilerplate Lineage, Upgrades &amp; Sibling Fleet** | Core tooling | [`tools/boilerplate_upgrade.py`](../tools/boilerplate_upgrade.py), [`tools/boilerplate-manifest.json`](../tools/boilerplate-manifest.json), [`tools/siblings.json`](../tools/siblings.json) | `python tools/boilerplate_upgrade.py version` and `python -m pytest tests/test_boilerplate_upgrade.py -q` |
 | **Global Harness Rules Sync** | Optional tooling | [`tools/install_harness_rules.py`](../tools/install_harness_rules.py) | `python tools/install_harness_rules.py --check` |
 
 ## Optional MiniMax `mmx 1.0.31+` Policy

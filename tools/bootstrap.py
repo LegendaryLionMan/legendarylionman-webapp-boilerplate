@@ -9,6 +9,7 @@ for non-AI web apps and ``--render-banner`` to regenerate
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import shutil
@@ -18,6 +19,7 @@ from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+UPSTREAM_REPO = "LegendaryLionMan/legendarylionman-webapp-boilerplate"
 
 SLUG_RE = re.compile(r"^[a-z][a-z0-9-]{1,48}$")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "dist", "node_modules", "qa_screenshots"}
@@ -48,6 +50,51 @@ def compact_short_name(name: str) -> str:
     return first_word if len(first_word) <= 12 else cleaned[:12]
 
 
+def _template_version(root: Path) -> str | None:
+    """Version of the boilerplate checkout being bootstrapped (read before anything is renamed)."""
+    init_py = root / "src" / "webapp_starter" / "__init__.py"
+    if init_py.is_file():
+        match = re.search(r'^__version__\s*=\s*"([^"]+)"', init_py.read_text(encoding="utf-8"), re.MULTILINE)
+        if match:
+            return match.group(1)
+    return None
+
+
+def resolve_upstream_revision(version: str, repo: str = UPSTREAM_REPO) -> str | None:
+    """Commit of the boilerplate tag ``v<version>`` (``git ls-remote``); ``None`` when offline."""
+    try:
+        out = subprocess.run(
+            ["git", "ls-remote", "--tags", f"https://github.com/{repo}.git", f"refs/tags/v{version}", f"refs/tags/v{version}^{{}}"],
+            capture_output=True, text=True, timeout=20, check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    refs = {ref: sha for sha, _, ref in (line.partition("\t") for line in out.splitlines())}
+    return refs.get(f"refs/tags/v{version}^{{}}") or refs.get(f"refs/tags/v{version}")
+
+
+def _upstream_reference_patterns(root: Path) -> list[str]:
+    manifest = root / "tools" / "boilerplate-manifest.json"
+    if not manifest.is_file():
+        return []
+    return list(json.loads(manifest.read_text(encoding="utf-8")).get("upstream_reference", []))
+
+
+def _is_upstream_reference(rel_posix: str, patterns: list[str]) -> bool:
+    for pattern in patterns:
+        if pattern.endswith("/**"):
+            prefix = pattern[:-3]
+            if rel_posix == prefix or rel_posix.startswith(prefix + "/"):
+                return True
+        elif fnmatch.fnmatchcase(rel_posix, pattern):
+            return True
+    return False
+
+
+_SIBLINGS_SECTION_RE = re.compile(r"## Built with This Boilerplate\n.*?<!-- siblings:end -->.*?\n---\n\n", re.DOTALL)
+_SIBLINGS_NAV_RE = re.compile(r'[ \t]*<a href="#built-with-this-boilerplate">[^<]*</a> ·\n')
+
+
 def split_banner_title(name: str) -> tuple[str, str]:
     parts = name.strip().split()
     if len(parts) >= 2:
@@ -69,8 +116,14 @@ def bootstrap_repo(
     keep_changelog: bool = False,
     dry_run: bool = False,
     render_banner: bool = False,
+    upstream_revision: str | None = None,
+    resolve_revision: bool = True,
 ) -> dict[str, object]:
     root = Path(root).resolve()
+    template_version = _template_version(root)
+    if upstream_revision is None and resolve_revision and template_version and not dry_run:
+        upstream_revision = resolve_upstream_revision(template_version)
+    upstream_patterns = _upstream_reference_patterns(root)
     clean_slug = validate_slug(slug)
     pkg = slug_to_package(clean_slug)
     env_prefix = pkg.upper()
@@ -103,7 +156,7 @@ def bootstrap_repo(
         rel = path.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue
-        if rel == self_rel:
+        if rel == self_rel or _is_upstream_reference(rel.as_posix(), upstream_patterns):
             continue
         if path.suffix.lower() not in TEXT_EXTENSIONS and path.name not in {".editorconfig", ".gitignore"}:
             continue
@@ -141,6 +194,9 @@ def bootstrap_repo(
             updated = re.sub(r"/releases/tag/v\d+\.\d+\.\d+", f"/releases/tag/v{version}", updated)
             updated = re.sub(r"Release v\d+\.\d+\.\d+", f"Release v{version}", updated)
             updated = re.sub(r"`v\d+\.\d+\.\d+`", f"`v{version}`", updated)
+            # The sibling showcase belongs to the boilerplate, not to the new project.
+            updated = _SIBLINGS_SECTION_RE.sub("", updated)
+            updated = _SIBLINGS_NAV_RE.sub("", updated)
 
         if updated != original:
             touched_files.append(rel.as_posix())
@@ -175,17 +231,51 @@ def bootstrap_repo(
     # Reset project-status.json to stage 00 for the newly instantiated project
     status_path = root / "project-status.json"
     if status_path.is_file():
-        fresh_status = {
+        fresh_status: dict[str, object] = {
             "name": name.strip(),
             "slug": clean_slug,
             "kind": "project",
             "stage": "00",
             "focus": "Replace 00. Requirements/REQUIREMENTS.md with the product brief, target users, and acceptance criteria.",
+            "github": {"repository": f"{github_user}/{clean_slug}"},
         }
+        if template_version:
+            # Lineage for `python tools/boilerplate_upgrade.py version|upgrade` (04. Documentation/BOILERPLATE-UPGRADES.md).
+            if upstream_revision:
+                fresh_status["template_revision"] = upstream_revision
+            fresh_status["boilerplate"] = {
+                "repo": UPSTREAM_REPO,
+                "version": template_version,
+                "revision": upstream_revision,
+                "synced_at": date.today().isoformat(),
+            }
         if not dry_run:
             status_path.write_text(json.dumps(fresh_status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if "project-status.json" not in touched_files:
             touched_files.append("project-status.json")
+
+    # The sibling registry belongs to the boilerplate: start the new project with an empty one.
+    siblings_path = root / "tools" / "siblings.json"
+    if siblings_path.is_file():
+        if not dry_run:
+            siblings_path.write_text(
+                json.dumps({"schema_version": 1, "boilerplate_repo": UPSTREAM_REPO, "siblings": []}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        touched_files.append("tools/siblings.json")
+    projects_path = root / "04. Documentation" / "PROJECTS.md"
+    if projects_path.is_file():
+        if not dry_run:
+            projects_path.write_text(
+                f"# Boilerplate Lineage\n\n**{name.strip()}** is built with "
+                f"[`{UPSTREAM_REPO}`](https://github.com/{UPSTREAM_REPO}); the recorded version is in "
+                "the `boilerplate` block of [`project-status.json`](../project-status.json).\n\n"
+                "Check for upstream fixes with `python tools/boilerplate_upgrade.py version` and "
+                "`upgrade --check` (see [`BOILERPLATE-UPGRADES.md`](BOILERPLATE-UPGRADES.md)). "
+                "The public registry of sibling projects lives in the boilerplate's own `04. Documentation/PROJECTS.md`.\n",
+                encoding="utf-8",
+            )
+        touched_files.append("04. Documentation/PROJECTS.md")
 
     # Reset 03. Testing/BUG_REPORT.md below <!-- project-bug-log --> so new projects start with a clean log
     bug_report_path = root / "03. Testing" / "BUG_REPORT.md"
@@ -261,6 +351,8 @@ def bootstrap_repo(
         "version": version,
         "without_mmx": without_mmx,
         "dry_run": dry_run,
+        "boilerplate_version": template_version,
+        "boilerplate_revision": upstream_revision,
         "touched_count": len(touched_files),
         "touched_files": touched_files,
     }

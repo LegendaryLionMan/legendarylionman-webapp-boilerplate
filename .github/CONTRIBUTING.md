@@ -17,6 +17,9 @@ python -m playwright install chromium
 4. `python -m pytest tests/ -q` (runs unit, hygiene, root-tidiness, skill-parity, and Playwright E2E tests)
 5. `python tools/qa_capture.py` (when UI/UX changed — visually inspect `qa_screenshots/*.png`)
 6. `python tools/security_audit.py`
+7. `python tools/boilerplate_upgrade.py registry --check` (after editing `tools/siblings.json`, run `--write`)
+
+A fix that every sibling project needs belongs here first: see the `boilerplate-contribute` skill and the *Boilerplate Learning Proposal* issue template.
 
 ## Standards
 

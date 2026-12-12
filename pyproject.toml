@@ -6,7 +6,8 @@ version = "1.0.1"
 description = "Reusable, harness-agnostic Python + zero-build Mobile/Tablet/Desktop web app & optional MiniMax mmx 1.0.31+ multimodal studio boilerplate."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Francisco (LegendaryLionMan)" }]
 keywords = [
     "boilerplate",
@@ -47,7 +48,7 @@ markers = [
 ]
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

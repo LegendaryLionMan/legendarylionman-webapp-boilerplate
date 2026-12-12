@@ -5,26 +5,71 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    name: verify (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: windows-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - name: Install package & pytest
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install package with dev extras (pytest, Pillow, Playwright)
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest
-      - name: Run CLI status, doctor (mmx optional) & offline bundler
+          pip install -e ".[dev]"
+      - name: Run CLI status, doctor (mmx optional), models & offline bundler
         run: |
           python -m webapp_starter.cli status
           python -m webapp_starter.cli doctor
           python -m webapp_starter.cli models
           python -m webapp_starter.cli build
-      - name: Run unit & project hygiene tests
+      - name: Check boilerplate lineage & sibling registry
+        run: |
+          python tools/boilerplate_upgrade.py version --offline
+          python tools/boilerplate_upgrade.py registry --check
+      - name: Run unit, hygiene, upgrade & bootstrap tests
         run: python -m pytest tests/ -q -m "not browser"
       - name: Run secret & hardcoded-path security audit
         run: python tools/security_audit.py
+
+  browser:
+    name: browser E2E (Playwright, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install package, Playwright & Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          python -m playwright install --with-deps chromium
+      - name: Run multi-viewport, PWA installability & offline-bundle E2E tests
+        run: python -m pytest tests/test_e2e_browser.py -q -m browser

@@ -44,7 +44,7 @@ Because multiple harnesses and LLMs work on this codebase over time, **strict ti
 | `05. Go-Live/` | SemVer release, verification &amp; publishing checklist (`RELEASE.md`) |
 | `src/webapp_starter/` | Production Python modules (`paths.py`, `bundler.py`, `cli.py`, optional `mmx.py`) |
 | `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `icons/`, optional local assets) |
-| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `render_icons.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) |
+| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `render_icons.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) plus boilerplate lineage &amp; siblings (`boilerplate_upgrade.py`, `boilerplate-manifest.json`, `siblings.json`) |
 | `tests/` | Automated `pytest` unit, hygiene &amp; Playwright multi-viewport E2E tests |
 | `qa_screenshots/` | Deterministic Playwright captures referenced in `README.md` |
 | `dist/` *(gitignored)* | Generated standalone offline HTML builds |
@@ -69,6 +69,7 @@ python -m webapp_starter.cli build
 python -m pytest tests/ -q
 python tools/qa_capture.py
 python tools/security_audit.py
+python tools/boilerplate_upgrade.py registry --check
 ```
 
 Visually inspect regenerated `04. Documentation/header-banner.png` and `qa_screenshots/*.png` whenever branding or UI changes.
@@ -87,3 +88,13 @@ Read the matching skill before modifying its subsystem:
 - [`webapp-mobile-tablet-ux`](.agents/skills/webapp-mobile-tablet-ux/SKILL.md)
 - [`webapp-qa-validation`](.agents/skills/webapp-qa-validation/SKILL.md)
 - [`maintain-project-docs`](.agents/skills/maintain-project-docs/SKILL.md)
+- [`boilerplate-upgrade`](.agents/skills/boilerplate-upgrade/SKILL.md)
+- [`boilerplate-contribute`](.agents/skills/boilerplate-contribute/SKILL.md)
+
+---
+
+## 5. Boilerplate Lineage &amp; Sibling Projects
+
+- Derived projects record the boilerplate release they came from in the `boilerplate` block of `project-status.json` (written by `tools/bootstrap.py`). Check and apply upstream changes with `python tools/boilerplate_upgrade.py version` / `upgrade --check` / `--plan` / `--apply` (contract: [`04. Documentation/BOILERPLATE-UPGRADES.md`](04.%20Documentation/BOILERPLATE-UPGRADES.md), shared with the M5Stack StopWatch Boilerplate).
+- A bug or enhancement common to all siblings is fixed **here first**, released with a `### Upgrade notes for derived projects` CHANGELOG subsection, then rolled out per sibling (skills `boilerplate-contribute` → `boilerplate-upgrade`).
+- The public sibling registry is [`tools/siblings.json`](tools/siblings.json); after editing it run `python tools/boilerplate_upgrade.py registry --write` (renders the README showcase and [`04. Documentation/PROJECTS.md`](04.%20Documentation/PROJECTS.md)). Never list private repositories without the owner's opt-in. `fleet --markdown` shows every sibling's live lineage, release and CI status.

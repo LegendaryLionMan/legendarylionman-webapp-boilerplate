@@ -19,6 +19,8 @@
 <p align="center">
   <a href="#cross-device-preview">Cross-Device Preview</a> ·
   <a href="#quick-start">Quick Start</a> ·
+  <a href="#built-with-this-boilerplate">Built with This Boilerplate</a> ·
+  <a href="#boilerplate-lineage--upgrades">Boilerplate Upgrades</a> ·
   <a href="#global-harness-level-rules">Global Harness Rules</a> ·
   <a href="#technical-deep-dive">Technical Deep Dive</a> ·
   <a href="#versioning--releases">Releases</a>
@@ -83,6 +85,88 @@ python tools/security_audit.py
 # Re-render the PWA icons in site/icons/ after changing the brand mark
 python tools/render_icons.py
 ```
+
+---
+
+## Built with This Boilerplate
+
+<!-- siblings:start -->
+Public repositories built with or adopted into this boilerplate (registry: [`04. Documentation/PROJECTS.md`](04.%20Documentation/PROJECTS.md); private repositories are listed only with the owner's opt-in):
+
+<table>
+  <tr>
+    <td width="440" align="center" valign="middle">
+      <a href="https://github.com/LegendaryLionMan/pocket-fables">
+        <img src="https://raw.githubusercontent.com/LegendaryLionMan/pocket-fables/main/04.%20Documentation/header-banner.png" alt="Pocket Fables banner" width="420">
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/LegendaryLionMan/pocket-fables">Pocket Fables</a></strong> — <code>boilerplate v1.0.1</code> · <a href="https://legendarylionman.github.io/pocket-fables/">live demo</a></p>
+      <p>Offline-capable multilingual children's storybook studio (PT-PT, EN, DE) with MiniMax illustrations, per-page narration, music and video, built into single-file HTML books.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="440" align="center" valign="middle">
+      <a href="https://github.com/LegendaryLionMan/ia-leiloes">
+        <img src="https://raw.githubusercontent.com/LegendaryLionMan/ia-leiloes/main/04.%20Documentation/header-banner.png" alt="IA Leilões banner" width="420">
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/LegendaryLionMan/ia-leiloes">IA Leilões</a></strong> — <code>boilerplate v1.0.1</code> · <a href="https://legendarylionman.github.io/ia-leiloes/">live demo</a></p>
+      <p>Portuguese real-estate auction dashboard with a map by municipality, search and filters, and a comparison with residential sale prices per m² (Leaflet + SQLite).</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="440" align="center" valign="middle">
+      <a href="https://github.com/LegendaryLionMan/grundkenntnistest-zurich">
+        <img src="https://raw.githubusercontent.com/LegendaryLionMan/grundkenntnistest-zurich/main/04.%20Documentation/header-banner.png" alt="Grundkenntnistest Zürich banner" width="420">
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/LegendaryLionMan/grundkenntnistest-zurich">Grundkenntnistest Zürich</a></strong> — <code>adopted</code> (reference, no lineage yet) · <a href="https://legendarylionman.github.io/grundkenntnistest-zurich/">live demo</a></p>
+      <p>Print-ready card game with all 350 questions of the Zurich naturalisation knowledge test, plus an installable offline quiz app (GitHub Pages and a single HTML file).</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="440" align="center" valign="middle">
+      <a href="https://github.com/LegendaryLionMan/sonic-sounds">
+        <img src="https://raw.githubusercontent.com/LegendaryLionMan/sonic-sounds/master/docs/header-banner.png" alt="Sonic Sounds banner" width="420">
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/LegendaryLionMan/sonic-sounds">Sonic Sounds</a></strong> — <code>adopted</code> (reference, no lineage yet)</p>
+      <p>Local-first music-album design and production studio: 3-pane workspace, persistent cassette header player, 6 themes and a MiniMax mmx pipeline (Quart + SQLite + plain JS).</p>
+    </td>
+  </tr>
+</table>
+<!-- siblings:end -->
+
+The showcase is rendered from [`tools/siblings.json`](tools/siblings.json) with `python tools/boilerplate_upgrade.py registry --write`, and a weekly [`fleet-check`](.github/workflows/fleet-check.yml) run flags siblings that lag behind the latest release.
+
+---
+
+## Boilerplate Lineage & Upgrades
+
+Every derived project records the boilerplate version and commit it was created from in `project-status.json` (`boilerplate` block, written by `tools/bootstrap.py`). When a bug fix or enhancement lands here, each sibling can see what changed and pull it in on a branch, without touching its own app code, docs or branding:
+
+```powershell
+# Compare the recorded boilerplate version with the latest GitHub release
+python tools/boilerplate_upgrade.py version
+
+# Read the CHANGELOG entries and "Upgrade notes for derived projects" since your version
+python tools/boilerplate_upgrade.py upgrade --check
+
+# Preview the changed files by category (managed / merge / project-owned)
+python tools/boilerplate_upgrade.py upgrade --plan
+
+# Merge managed + merge files on a new branch (renamed to your package automatically)
+python tools/boilerplate_upgrade.py upgrade --apply
+
+# Live status of every registered sibling (lineage, release, CI, protection, Pages)
+python tools/boilerplate_upgrade.py fleet --markdown
+```
+
+Projects created before lineage tracking record a baseline with `python tools/boilerplate_upgrade.py adopt --version 1.0.1`. See [`04. Documentation/BOILERPLATE-UPGRADES.md`](04.%20Documentation/BOILERPLATE-UPGRADES.md) for the contract shared with the [M5Stack StopWatch Boilerplate](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate).
 
 ---
 
