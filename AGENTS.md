@@ -64,7 +64,7 @@ Run before every commit or handoff:
 
 ```powershell
 python -m webapp_starter.cli status
-python -m webapp_starter.cli doctor
+python -m webapp_starter.cli doctor --strict
 python -m webapp_starter.cli build
 python -m pytest tests/ -q
 python tools/qa_capture.py

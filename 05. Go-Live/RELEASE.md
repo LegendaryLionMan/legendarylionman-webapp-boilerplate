@@ -40,7 +40,7 @@ Every pull request merged into the default branch publishes a release: fewer tha
 | Event | What happens |
 | :--- | :--- |
 | PR merged into `main` | *Release on merge* picks the bump (1–4 PRs → patch, 5+ → minor), updates the files listed in [`tools/release.json`](../tools/release.json) (`pyproject.toml`, `src/webapp_starter/__init__.py`, `tools/branding.json`, `site/index.html`, `README.md`) and `CHANGELOG.md`, and opens `release: vX.Y.Z` |
-| Release PR checks pass | The workflow merges it, tags `vX.Y.Z` on the merge commit and starts `release.yml` (GitHub Release + `dist/*-standalone.html`) |
+| Release PR checks pass | The workflow merges it, tags `vX.Y.Z` on the merge commit and starts `release.yml` on that tag. `release.yml` checks the tag against every version field and the CHANGELOG (`auto_release.py check-tag`), runs the non-browser tests at that commit, then creates the GitHub Release with `dist/*-standalone.html`. It runs only by dispatch: pushing a tag or publishing a release by hand starts nothing. To rebuild an asset, run *Release* with an existing `vX.Y.Z` tag |
 | Major release | Only with the owner's approval: **Actions → Release on merge → Run workflow → bump: major** |
 
 In each pull request:

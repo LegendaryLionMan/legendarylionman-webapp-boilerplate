@@ -14,6 +14,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -129,10 +130,78 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check(ok: bool, detail: str) -> dict[str, object]:
+    return {"ok": bool(ok), "detail": detail}
+
+
+def site_checks(site_dir: Path = SITE_DIR) -> dict[str, dict[str, object]]:
+    """Static readiness of the site and its PWA layer, without a browser or network."""
+    checks: dict[str, dict[str, object]] = {}
+    index = site_dir / "index.html"
+    index_html = index.read_text(encoding="utf-8") if index.is_file() else ""
+    checks["site_index"] = _check(bool(index_html), "site/index.html present" if index_html else "site/index.html missing")
+
+    manifest_path = site_dir / "manifest.webmanifest"
+    manifest: dict | None = None
+    try:
+        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = loaded if isinstance(loaded, dict) else None
+        problem = None if manifest is not None else "not a JSON object"
+    except FileNotFoundError:
+        problem = "missing"
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        problem = f"unreadable or malformed ({exc.__class__.__name__})"
+    if manifest is not None:
+        missing_keys = [k for k in ("name", "short_name", "start_url", "display", "icons") if not manifest.get(k)]
+        problem = f"missing keys: {', '.join(missing_keys)}" if missing_keys else None
+    checks["manifest"] = _check(problem is None, f"manifest.webmanifest {problem}" if problem else "manifest.webmanifest valid")
+
+    icons = manifest.get("icons") if manifest is not None and isinstance(manifest.get("icons"), list) else []
+    sources = [icon.get("src") for icon in icons if isinstance(icon, dict)]
+    missing_icons = [src for src in sources if not src or not (site_dir / str(src)).is_file()]
+    sizes = {(icon.get("sizes"), icon.get("purpose", "any")) for icon in icons if isinstance(icon, dict)}
+    has_required = {("192x192", "any"), ("512x512", "any")} <= sizes
+    checks["icons"] = _check(
+        bool(icons) and not missing_icons and has_required,
+        f"missing icon files: {missing_icons}" if missing_icons
+        else ("declared icons present" if has_required else "needs 192x192 and 512x512 icons"),
+    )
+
+    sw = site_dir / "sw.js"
+    shell_missing: list[str] = []
+    if sw.is_file():
+        match = re.search(r"const SHELL = \[(.*?)\];", sw.read_text(encoding="utf-8"), re.DOTALL)
+        shell = re.findall(r"'([^']+)'", match.group(1)) if match else []
+        shell_missing = [rel for rel in shell if rel != "./" and not (site_dir / rel).is_file()]
+        detail = (f"service worker precaches missing files: {shell_missing}" if shell_missing
+                  else ("service worker shell complete" if shell else "sw.js has no SHELL list"))
+        checks["service_worker"] = _check(bool(shell) and not shell_missing, detail)
+    else:
+        checks["service_worker"] = _check(False, "site/sw.js missing")
+    linked = 'rel="manifest"' in index_html
+    checks["manifest_link"] = _check(linked, "index.html links the manifest" if linked else "index.html does not link the manifest")
+    return checks
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
-    site_ok = (SITE_DIR / "index.html").is_file()
-    pwa_ok = (SITE_DIR / "manifest.webmanifest").is_file() and (SITE_DIR / "sw.js").is_file()
+    checks = site_checks(SITE_DIR)
+    try:
+        status = read_project_status(PROJECT_STATUS_PATH)
+        checks["project_status"] = _check(
+            status is not None, "project-status.json valid" if status is not None else "project-status.json missing"
+        )
+    except ProjectStatusError as exc:
+        status = None
+        checks["project_status"] = _check(False, str(exc))
     mmx_info = mmx_doctor()
+    if mmx_info.get("installed"):
+        supported = mmx_info.get("supported") is not False
+        checks["mmx"] = _check(
+            supported,
+            f"mmx {mmx_info.get('version')} " + ("supported" if supported else f"older than the supported {mmx_info.get('min_version')}"),
+        )
+    site_ok = checks["site_index"]["ok"]
+    pwa_ok = all(checks[k]["ok"] for k in ("manifest", "icons", "service_worker", "manifest_link"))
     payload = {
         "app": APP_NAME,
         "slug": APP_SLUG,
@@ -144,15 +213,21 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             "docs_dir": str(DOCS_DIR),
             "dist_dir": str(DIST_DIR),
         },
-        "project_status": _load_project_status(),
+        "project_status": status,
         "site_ready": site_ok,
         "pwa_ready": pwa_ok,
+        "checks": checks,
         "mmx": mmx_info,
     }
     print(json.dumps(payload, indent=2, ensure_ascii=False))
+    failed = [name for name, check in checks.items() if not check["ok"]]
+    if failed:
+        print(f"doctor: failing checks: {', '.join(failed)}", file=sys.stderr)
     if not site_ok:
         return 1
-    if getattr(args, "require_mmx", False) and not mmx_info.get("installed"):
+    if getattr(args, "strict", False) and failed:
+        return 1
+    if getattr(args, "require_mmx", False) and not (mmx_info.get("installed") and mmx_info.get("supported")):
         return 1
     return 0
 
@@ -208,7 +283,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument(
         "--require-mmx",
         action="store_true",
-        help="Exit non-zero if optional MiniMax mmx CLI is not installed",
+        help="Exit non-zero unless a supported MiniMax mmx CLI (1.0.31+) is installed",
+    )
+    p_doc.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit non-zero when any check fails (status, manifest, icons, service worker shell, installed mmx version)",
     )
     p_doc.set_defaults(func=cmd_doctor)
 

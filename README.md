@@ -220,7 +220,7 @@ See [`AGENTS.md`](AGENTS.md), [`project-status.json`](project-status.json), [`04
 <details>
 <summary><strong>2. Optional MiniMax <code>mmx 1.0.31+</code> Multimodal Model Matrix</strong></summary>
 
-MiniMax is **strictly optional**: core apps run, test, bundle, and pass CI with zero AI dependencies (`cli doctor` exits `0` even if `mmx` is absent; pass `--require-mmx` when an AI app requires it). Whenever MiniMax is enabled, route all calls through `src/webapp_starter/mmx.py`:
+MiniMax is **strictly optional**: core apps run, test, bundle, and pass CI with zero AI dependencies (`cli doctor --strict` exits `0` even if `mmx` is absent; pass `--require-mmx` when an AI app requires a supported `mmx` 1.0.31+). Whenever MiniMax is enabled, route all calls through `src/webapp_starter/mmx.py`:
 
 | Modality | Pinned Default | Fallback / Policy | Key Notes |
 | :--- | :--- | :--- | :--- |

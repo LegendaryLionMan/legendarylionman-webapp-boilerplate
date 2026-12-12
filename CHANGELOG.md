@@ -7,6 +7,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **Installing or updating one app no longer empties another app's offline copy (B01).** All GitHub Pages sites of one owner share one origin and its Cache Storage.
+  - `site/sw.js` used to delete every cache but its own on activation. Caches are now named `<slug>:<scope path>:v<VERSION>`, and the worker deletes only its own older versions and its own pre-scoping cache.
+  - Reads go through its own cache (`caches.open(CACHE).match`), not every cache of the origin.
+  - Runtime writes are awaited with `event.waitUntil` and limited to same-scope requests.
+  - A failed precache removes its half-made cache and leaves the working version in charge.
+  - A browser test installs three apps on one loopback origin (two sharing a slug), one unrelated cache and a legacy cache. It then runs a failed and a successful update, stops the server, and opens every app offline in new tabs.
+  - `CACHE` is now `VERSION` (a number): raise it after changing shell files.
+- **The single-file build supports a defined subset and refuses the rest (B08).**
+  - Stylesheet links and scripts are found in any attribute order. `media` is kept (print CSS stayed on screen before), and so is `type="module"` (it was stripped, which turned `export` into a syntax error). A `?query` on a local file works.
+  - Relative CSS `url()` images and fonts are inlined as `data:` URIs.
+  - A strict build fails on:
+    - protocol-relative and external references;
+    - any `@import`, `srcset`, `<source>`/`poster` media and leftover `preload`/`icon` links;
+    - a non-module `defer`/`async` script, and files outside `site/`.
+  - New browser tests open the starter bundle (AI and non-AI) and a fixture from an empty folder, with no network and service workers blocked. They check print media, module execution, the inlined CSS image, zero requests and a real theme switch.
+- **`doctor` tells the truth (B10).**
+  - It checks `project-status.json` (with the same validation as `status`), the manifest (JSON, required keys), the declared icon files (192 and 512 px), the service worker shell inventory and the manifest link. It reports a `checks` map, and `pwa_ready` is false when any of them fails.
+  - `mmx` reports `supported` against the minimum 1.0.31, separately from `installed`.
+  - New `doctor --strict` exits 1 on any failing check. `--require-mmx` now also rejects an mmx version that is installed but unsupported.
+  - Without mmx the base app still passes. CI runs `doctor --strict`.
+- **Release assets are built only from a verified tag (B17).** `release.yml` runs only by dispatch: release on merge starts it on the new tag, or the owner runs it with an existing tag. Pushing a tag or publishing a release starts nothing. It:
+  - refuses branches and non-`vX.Y.Z` refs;
+  - checks the tag against every version field and the CHANGELOG with the new `auto_release.py check-tag`;
+  - runs the non-browser tests at that commit;
+  - uploads from a separate job, the only one with write permission, after confirming the tag still points at the verified commit.
+  
+  Runs for one tag are serialized.
 - **Bootstrap no longer records a lineage it cannot prove (B06).** Before, it recorded the upstream tag's commit as `revision` whatever the copy really came from. A copy of `main` after the tag then upgraded from the wrong base, and upstream changes landed as silent overwrites.
   - It records `verified: true` only when `HEAD` is the tag's commit, or the checkout is a clone of the boilerplate with `HEAD` on an upstream branch.
   - A *Use this template* copy or an archive gets `verified: false` and an empty `revision`, plus `source_revision` (its own `HEAD`) for the record. Bootstrap's output says to run `verify --write` after the first commit.
@@ -63,6 +90,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tests/test_data_safety.py` (managed): hash-inventory and byte-comparison regressions for the cases above, all in disposable copies and fake home directories. The bootstrap cases skip in generated projects.
 
 ### Upgrade notes for derived projects
+- **Service worker (project-owned `site/sw.js`, port by hand):** every Pages site of yours shares one origin, so the old "delete every other cache" activation wipes your other apps' offline copies. Copy `site/sw.js` from this release and set `APP` to your slug and `SHELL` to your files. If you have a custom worker, apply the four rules in `04. Documentation/BOILERPLATE-UPGRADES.md` § 8 instead. Installed copies download the shell once more on their next visit.
+- `src/<package>/bundler.py` and `cli.py` are merge files. After the upgrade, run `python -m <package>.cli build`: a build that now fails names the unsupported feature (move classic `defer` scripts to the end of `<body>`, replace `srcset` with `src`, merge `@import`ed CSS). Then run `python -m <package>.cli doctor --strict` and fix what it reports.
+- `.github/workflows/release.yml` is a merge file: take the new one whole unless you changed it. If your `tools/release.json` lists `publish` workflows other than `release.yml`, give them `workflow_dispatch` too.
 - Run `python tools/boilerplate_upgrade.py version`.
   - Projects bootstrapped before this release keep their lineage as it is (no `verified` key: trusted as before).
   - If you ever ran `upgrade --apply --managed-only`, your recorded version may claim merge files you never received. Check with `upgrade --plan --from <the last version you fully merged>` and apply with `--from` if it lists merge files.

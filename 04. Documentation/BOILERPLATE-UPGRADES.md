@@ -119,3 +119,14 @@ Every release section (`## [vX.Y.Z] - YYYY-MM-DD`) in `CHANGELOG.md` carries:
 ## 7. Upstream Learning Loop
 
 A fix or improvement found in a sibling that benefits every sibling goes **upstream first** (skill `boilerplate-contribute`): generalize it, open a `learn/<topic>` PR here (or a `Boilerplate Learning Proposal` issue), release it with upgrade notes, then roll it out with `upgrade --apply` in each sibling (skill `boilerplate-upgrade`).
+
+## 8. Fixes in Project-Owned Files
+
+Some fleet-wide fixes live in files the upgrade never touches (`site/**`), so each sibling ports them by hand from the upgrade notes, and `01. Planning/PROJECT-REVIEW.md` tracks where each one applies. The scoped service worker (B01) is the main case. Every GitHub Pages site of one owner shares one origin (`<owner>.github.io`), and the Cache Storage of an origin is shared too. So a service worker that deletes "every cache except mine" on activation wipes the offline copy of every other app of that owner. When porting it:
+
+1. Name caches after both the app and its scope (`<slug>:<scope path>:v<N>`).
+2. Delete only caches with that prefix, plus the app's own pre-scoping name.
+3. Read with `caches.open(CACHE).then((c) => c.match(request))`, not the global `caches.match`.
+4. Wrap runtime `cache.put` in `event.waitUntil`, and cache only same-scope requests.
+
+Installed copies download the shell once more on their next visit; nothing else migrates.

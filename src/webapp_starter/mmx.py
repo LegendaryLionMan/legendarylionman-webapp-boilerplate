@@ -818,6 +818,16 @@ def _mask_key(key: Any) -> Optional[str]:
     return f"{key[:4]}...{key[-4:]}"
 
 
+MIN_MMX_VERSION: tuple[int, int, int] = (1, 0, 31)
+_MMX_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def parse_mmx_version(text: str | None) -> tuple[int, int, int] | None:
+    """``(major, minor, patch)`` from ``mmx --version`` output such as ``mmx 1.0.31``."""
+    match = _MMX_VERSION_RE.search(text or "")
+    return tuple(int(part) for part in match.groups()) if match else None  # type: ignore[return-value]
+
+
 def mmx_doctor(*, runner: Optional[Callable[[Sequence[str]], InvokeResult]] = None) -> dict[str, Any]:
     """Inspect optional local mmx installation, version, auth status, and latest pinned models."""
     exec_fn = runner or (lambda cmd: default_run(cmd, timeout=12))
@@ -825,6 +835,9 @@ def mmx_doctor(*, runner: Optional[Callable[[Sequence[str]], InvokeResult]] = No
     ver_res = exec_fn([cmd, "--version"])
     installed = ver_res.ok and "mmx" in ver_res.stdout.lower()
     version = ver_res.stdout.strip().splitlines()[0] if installed and ver_res.stdout.strip() else None
+    parsed = parse_mmx_version(version) if installed else None
+    # Installed is not enough: older mmx releases miss flags this client relies on.
+    supported = (parsed is not None and parsed >= MIN_MMX_VERSION) if installed else None
 
     auth_ok = False
     auth_method = None
@@ -852,6 +865,8 @@ def mmx_doctor(*, runner: Optional[Callable[[Sequence[str]], InvokeResult]] = No
         "installed": installed,
         "cmd": cmd,
         "version": version,
+        "min_version": ".".join(map(str, MIN_MMX_VERSION)),
+        "supported": supported,
         "auth_ok": auth_ok,
         "auth_method": auth_method,
         "auth_source": auth_source,

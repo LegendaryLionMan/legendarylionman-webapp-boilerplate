@@ -41,6 +41,6 @@ Follow these non-negotiable rules whenever editing `site/` (`index.html`, `style
 
 - `site/manifest.webmanifest` uses relative `start_url`/`scope` (`./`) so the app also installs from a sub-path, `display: standalone`, and `theme_color`/`background_color` matching the default theme.
 - `site/icons/` provides `192`/`512` icons with `purpose: any`, a `512` icon with `purpose: maskable` (mark inside the central 80 % safe zone), and `apple-touch-icon.png`; re-render them with `python tools/render_icons.py` after changing the brand mark.
-- `site/sw.js` precaches the shell, serves images cache-first, and everything else network-first with the cache as fallback; raise `CACHE` after changing shell files.
+- `site/sw.js` precaches the shell, serves images cache-first, and everything else network-first with the cache as fallback; raise `VERSION` after changing shell files. Caches are named `<slug>:<scope path>:v<VERSION>`, so apps sharing one origin (GitHub Pages) never read or delete each other's caches.
 - Keep every PWA reference in `site/index.html` inside `<!-- PWA-BEGIN -->` … `<!-- PWA-END -->` blocks: `bundler.py` strips them, so the standalone offline HTML stays a single file without manifest or service worker.
 - Dev servers must serve `.webmanifest` as `application/manifest+json`; installing as an app requires HTTPS or `localhost`/`127.0.0.1`.

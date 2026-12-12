@@ -1,43 +1,106 @@
 name: Release
 
+# Builds the single-file offline HTML of a release and attaches it to its GitHub Release.
+# "Release on merge" (auto-release.yml) dispatches this workflow on the new tag; the owner
+# can also run it by hand for an existing tag. It never runs on a branch, a pushed tag or a
+# published release by itself, so nothing reaches a release without these checks:
+#   - the ref is an existing vMAJOR.MINOR.PATCH tag, resolved once to one commit;
+#   - every version field and the CHANGELOG at that commit carry the tag's version;
+#   - the test suite (without the browser tests) passes at that commit;
+#   - only the job that uploads holds write permission, and it uploads what was verified.
 on:
-  push:
-    tags:
-      - "v*"
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and upload (defaults to the pushed tag)"
+        description: "Existing release tag vX.Y.Z (leave empty when the workflow is run on the tag itself)"
         required: false
         default: ""
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  standalone-html:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.sha.outputs.sha }}
     steps:
+      - name: Resolve the release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          else
+            echo "::error::Run this workflow on a release tag, or give the tag input. A branch ($REF_NAME) is never released."
+            exit 1
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$TAG' is not a release tag (vMAJOR.MINOR.PATCH)."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+      - name: Pin the commit
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Build the single-file offline HTML
+      - name: Check the version fields against the tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: python tools/auto_release.py check-tag "$TAG"
+      - name: Test the tagged commit
         run: |
-          pip install -e .
-          python -m webapp_starter.cli build
+          pip install -e ".[dev]"
+          python -m pytest tests/ -q -m "not browser"
+      - name: Build the single-file offline HTML
+        run: python -m webapp_starter.cli build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone-html
+          path: dist/*.html
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-html
+          path: dist
       - name: Attach it to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_TAG: ${{ inputs.tag || github.event.release.tag_name }}
-          REF_NAME: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
         run: |
-          TAG="${INPUT_TAG:-$REF_NAME}"
+          # The tag must still point at the commit that was verified.
+          now="$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"
+          if [ "$now" != "$SHA" ]; then
+            echo "::error::$TAG moved from $SHA to $now while this run verified it; run the workflow again."
+            exit 1
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.html --clobber
           else

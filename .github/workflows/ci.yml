@@ -55,7 +55,7 @@ jobs:
       - name: Run CLI status, doctor (mmx optional), models & offline bundler
         run: |
           python -m webapp_starter.cli status
-          python -m webapp_starter.cli doctor
+          python -m webapp_starter.cli doctor --strict
           python -m webapp_starter.cli models
           python -m webapp_starter.cli build
       - name: Check boilerplate lineage & sibling registry
@@ -152,7 +152,7 @@ jobs:
         working-directory: ${{ runner.temp }}/app
         run: |
           python -m ${{ matrix.package }}.cli status
-          python -m ${{ matrix.package }}.cli doctor
+          python -m ${{ matrix.package }}.cli doctor --strict
           python -m ${{ matrix.package }}.cli models
           python -m ${{ matrix.package }}.cli build
           ${{ matrix.slug }} doctor > /dev/null  # the console script
