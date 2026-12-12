@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - A sibling whose repository or status file cannot be read is `unavailable`.
   - `--fail-on-drift` now also fails on `unavailable`, CI `failed`/`unknown`, and derived siblings that are `unverified` or `partial`.
 - `gh` output with non-ASCII text (commit messages) no longer crashes `fleet` on Windows: it is decoded as UTF-8.
+- The browser tests and `qa_capture.py` serve pages from a threaded server with a socket timeout. Chromium's idle speculative connections could block the single-threaded server, and with it `shutdown()`, so a run could hang until the CI timeout.
 - **Generated projects pass their own test suite.** Four tests assumed the template's own identity: the registry, the self-version, the rename and the lineage. A fifth missed the files under the renamed package. Every new app failed these.
   - Manifest classification now maps `src/<package>/` back to the boilerplate's path (`boilerplate_upgrade.canonical_path`).
   - Template-only tests skip in a generated project, and project-specific assertions run there instead: identity, empty registry, recorded lineage, and the refusal of a second bootstrap.

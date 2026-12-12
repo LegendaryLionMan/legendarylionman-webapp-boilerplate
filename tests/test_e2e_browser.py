@@ -20,8 +20,18 @@ from webapp_starter.paths import DIST_DIR, SITE_DIR
 class _QuietHandler(_LocalStaticHandler):
     """The dev server of `cli serve` (correct .webmanifest MIME), without request logging."""
 
+    timeout = 10  # an idle pre-connected browser socket cannot hold a worker forever
+
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
+
+
+class _Server(socketserver.ThreadingTCPServer):
+    """Threaded, like `cli serve`: Chromium opens idle speculative connections, which would
+    block a single-threaded server (and its shutdown()) until they time out."""
+
+    daemon_threads = True
+    allow_reuse_address = True
 
 
 def _site_variant(dest: Path, mmx_enabled: bool) -> Path:
@@ -45,7 +55,7 @@ def servers(tmp_path_factory: pytest.TempPathFactory):
         "dist": bundle_path.parent,
     }
     httpds = {
-        key: socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(path)))
+        key: _Server(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(path)))
         for key, path in directories.items()
     }
     for srv in httpds.values():
@@ -274,7 +284,7 @@ def test_apps_sharing_one_origin_keep_each_others_offline_copy(tmp_path: Path):
     _set_sw(root / "app-b", app="other-app")
     (root / "index.html").write_text("<!doctype html><title>origin</title>", encoding="utf-8")
 
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(root)))
+    httpd = _Server(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(root)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 

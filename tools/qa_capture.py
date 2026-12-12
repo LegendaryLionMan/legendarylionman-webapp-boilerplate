@@ -34,13 +34,22 @@ from webapp_starter.paths import DIST_DIR, QA_SCREENSHOTS_DIR, SITE_DIR  # noqa:
 class _QuietHandler(_LocalStaticHandler):
     """The dev server of `cli serve` (manifest served as application/manifest+json), without request logging."""
 
+    timeout = 10
+
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
 
 
+class _Server(socketserver.ThreadingTCPServer):
+    """Threaded: an idle speculative browser connection must not block the server or its shutdown()."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def _start_server(directory: Path) -> tuple[socketserver.TCPServer, int]:
     handler = functools.partial(_QuietHandler, directory=str(directory))
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    httpd = _Server(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
