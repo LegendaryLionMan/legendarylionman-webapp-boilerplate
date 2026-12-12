@@ -19,6 +19,8 @@ if str(REPO_ROOT) not in sys.path:
 from tools import boilerplate_upgrade as bu  # noqa: E402
 
 UPSTREAM = bu.DEFAULT_REPO
+STATE = bu._read_status(REPO_ROOT)
+IS_TEMPLATE = STATE.get("kind") == "template"
 
 
 # --------------------------------------------------------------------------- lineage
@@ -61,6 +63,9 @@ def test_identity_renames_match_bootstrap():
     assert bu.rename_text(text, pairs) == "from aura_studio import x  # AURA_STUDIO_ROOT aura-studio Aura Studio TestOrg/aura-studio"
     assert bu.map_path("src/webapp_starter/mmx.py", identity) == "src/aura_studio/mmx.py"
     assert bu.map_path("tools/qa_capture.py", identity) == "tools/qa_capture.py"
+    assert bu.canonical_path("src/aura_studio/mmx.py", identity) == "src/webapp_starter/mmx.py"
+    assert bu.canonical_path("src/aura_studio_extra/x.py", identity) == "src/aura_studio_extra/x.py"
+    assert bu.canonical_path("tools/qa_capture.py", None) == "tools/qa_capture.py"
 
 
 # --------------------------------------------------------------------------- repository contract
@@ -73,29 +78,45 @@ def test_every_tracked_file_is_classified_by_the_manifest():
     ).stdout.splitlines()
     if not tracked:
         pytest.skip("not a git checkout")
-    unclassified = [path for path in tracked if bu.classify_path(path, manifest) == "unclassified"]
+    # A derived project's renamed package is classified under the boilerplate's name.
+    identity = None if IS_TEMPLATE else bu.project_identity(REPO_ROOT, STATE)
+    unclassified = [
+        path for path in tracked if bu.classify_path(bu.canonical_path(path, identity), manifest) == "unclassified"
+    ]
     assert unclassified == [], f"Add these paths to tools/boilerplate-manifest.json: {unclassified}"
 
 
 def test_registry_sections_match_siblings_json():
     data = bu.load_siblings(REPO_ROOT)
+    for path, expected in bu.registry_targets(REPO_ROOT).items():
+        assert path.read_text(encoding="utf-8") == expected, (
+            f"{path.name} is out of date; run `python tools/boilerplate_upgrade.py registry --write`"
+        )
+    if not IS_TEMPLATE:
+        # A derived project starts with an empty registry and no showcase of its own.
+        assert data["siblings"] == []
+        assert bu.README_MARKERS[0] not in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        return
     assert {entry["repo"] for entry in data["siblings"]} >= {
         "LegendaryLionMan/pocket-fables",
         "LegendaryLionMan/ia-leiloes",
         "LegendaryLionMan/grundkenntnistest-zurich",
         "LegendaryLionMan/sonic-sounds",
     }
-    for path, expected in bu.registry_targets(REPO_ROOT).items():
-        assert path.read_text(encoding="utf-8") == expected, (
-            f"{path.name} is out of date; run `python tools/boilerplate_upgrade.py registry --write`"
-        )
 
 
-def test_template_reports_its_own_version_offline():
+def test_checkout_reports_its_version_offline():
     info = bu.get_version_info(REPO_ROOT, offline=True)
-    assert info["kind"] == "template"
     assert info["status"] == "offline"
-    assert info["current_version"] == json.loads((REPO_ROOT / "tools" / "branding.json").read_text(encoding="utf-8"))["version"]
+    if IS_TEMPLATE:
+        assert info["kind"] == "template"
+        assert info["current_version"] == json.loads((REPO_ROOT / "tools" / "branding.json").read_text(encoding="utf-8"))["version"]
+    else:
+        # A derived project reports the boilerplate version it records, not its own.
+        lineage = bu.read_lineage(STATE)
+        assert info["kind"] == "project"
+        assert lineage is not None, "project-status.json has no boilerplate lineage; run `boilerplate_upgrade.py adopt`"
+        assert info["current_version"] == lineage["version"]
 
 
 def test_fleet_drift_ignores_adopted_and_up_to_date_siblings():

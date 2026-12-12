@@ -149,3 +149,38 @@ def _event(ref="release/v1.2.4", title="release: v1.2.4", fork=False):
 )
 def test_guard_lets_only_the_release_pull_request_through(event, base, head, allowed):
     assert ar.release_pr_of(event, {"tag_prefix": "v"}, base, head) is allowed
+
+
+def test_first_release_scans_a_configurable_number_of_commits(monkeypatch, capsys):
+    shas = [f"c{i}" for i in range(12)]
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(*cmd: str) -> str:
+        calls.append(cmd)
+        if cmd[:2] == ("git", "tag"):
+            return "v1.0.0\nv1.1.0\n"  # inherited from the boilerplate: newer than the project
+        count = int(next(a for a in cmd if a.startswith("--max-count=")).split("=")[1])
+        return "\n".join(shas[:count])
+
+    seen: list[str] = []
+    monkeypatch.setattr(ar, "_run", fake_run)
+    monkeypatch.setattr(ar, "_pulls_of", lambda repo, sha, branch: seen.append(sha) or [{"number": len(seen), "title": "x"}])
+    cfg = {**ar.DEFAULTS, "first_release_scan": 10}
+    tag, _ = ar.merged_prs_since_last_tag("o/r", cfg, current="0.1.0")
+    assert tag is None and seen == shas[:10]
+    assert "first_release_scan" in capsys.readouterr().err
+
+    seen.clear()
+    cfg["first_release_scan"] = 50  # history shorter than the limit: everything, no note
+    ar.merged_prs_since_last_tag("o/r", cfg, current="0.1.0")
+    assert seen == shas and capsys.readouterr().err == ""
+
+
+def test_last_release_tag_ignores_inherited_boilerplate_tags():
+    tags = ["v1.0.0", "v1.0.1", "v1.1.0", "v0.1.0", "v0.1.1", "not-a-version", "v0.2.0-rc1"]
+    # A project at 0.1.1 that was cloned from the boilerplate (with its v1.x tags).
+    assert ar.last_release_tag(tags, "0.1.1") == "v0.1.1"
+    assert ar.last_release_tag(tags, "0.1.0") == "v0.1.0"
+    assert ar.last_release_tag(["v1.0.0", "v1.1.0"], "0.1.0") is None  # first release of the project
+    assert ar.last_release_tag([], "1.0.0") is None
+    assert ar.last_release_tag(["rel-2.0.0", "rel-1.0.0"], "2.0.0", prefix="rel-") == "rel-2.0.0"

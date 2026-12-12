@@ -47,6 +47,8 @@ DEFAULTS = {
     "branch": "main",
     "tag_prefix": "v",
     "minor_threshold": 5,
+    # A project's first release (no tag of its own yet) looks at this many first-parent commits.
+    "first_release_scan": 500,
     "files": [],
     "after_bump": [],
     "setup": "",
@@ -231,10 +233,48 @@ def _pulls_of(repo: str, ref: str, branch: str) -> list[dict]:
     return json.loads(out or "[]")
 
 
-def merged_prs_since_last_tag(repo: str, cfg: dict) -> tuple[str, list[dict]]:
-    tag = _run("git", "describe", "--tags", "--abbrev=0", "--match", f"{cfg['tag_prefix']}*", "HEAD")
-    shas = _run("git", "rev-list", "--first-parent", f"{tag}..HEAD").split()
+def last_release_tag(tags: list[str], current: str, prefix: str = "v") -> str | None:
+    """Newest ``<prefix>X.Y.Z`` tag that is not newer than the project's version.
+
+    A project cloned from the boilerplate inherits the boilerplate's own tags (``v1.0.0``,
+    ``v1.1.0``, ...), which are newer than a fresh project's ``0.1.0``: they are ignored.
+    ``None`` when the project has no release yet (its first release counts every PR).
+    """
+    best: tuple[tuple[int, ...], str] | None = None
+    for tag in tags:
+        match = re.fullmatch(re.escape(prefix) + SEMVER, tag.strip())
+        if not match:
+            continue
+        key = _version_key(match.group(1))
+        if key <= _version_key(current) and (best is None or key > best[0]):
+            best = (key, tag.strip())
+    return best[1] if best else None
+
+
+def merged_prs_since_last_tag(repo: str, cfg: dict, current: str | None = None) -> tuple[str | None, list[dict]]:
+    current = current or read_version(cfg)
+    tags = _run("git", "tag", "--merged", "HEAD", "--list", f"{cfg['tag_prefix']}*").splitlines()
+    tag = last_release_tag(tags, current, cfg["tag_prefix"])
+    if tag:
+        shas = _run("git", "rev-list", "--first-parent", f"{tag}..HEAD").split()
+    else:
+        limit = int(cfg.get("first_release_scan", DEFAULTS["first_release_scan"]))
+        shas = _run("git", "rev-list", "--first-parent", f"--max-count={limit + 1}", "HEAD").split()
+        if len(shas) > limit:
+            shas = shas[:limit]
+            print(
+                f"Note: first release; only the newest {limit} commits were checked for merged pull requests "
+                '(raise "first_release_scan" in tools/release.json to count more).',
+                file=sys.stderr,
+            )
     return tag, prs_until_release([_pulls_of(repo, sha, cfg["branch"]) for sha in shas])
+
+
+def tag_exists(tag: str) -> bool:
+    found = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"], cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    return found.returncode == 0
 
 
 def pending_release(repo: str, cfg: dict) -> str | None:
@@ -252,15 +292,21 @@ def pending_release(repo: str, cfg: dict) -> str | None:
 # --------------------------------------------------------------------------- commands
 def cmd_prepare(args: argparse.Namespace) -> int:
     cfg = load_config()
-    tag, prs = merged_prs_since_last_tag(args.repo, cfg)
-    bump = decide_bump(len(prs), args.bump, cfg["minor_threshold"])
     old = read_version(cfg)
+    tag, prs = merged_prs_since_last_tag(args.repo, cfg, old)
+    bump = decide_bump(len(prs), args.bump, cfg["minor_threshold"])
     pending = pending_release(args.repo, cfg)
     if pending:
         bump = None  # finish the interrupted release (tag + publish) before starting a new one
     plan = {"last_tag": tag, "prs": prs, "bump": bump, "from": old, "pending_tag": pending, "version": None}
     if bump is not None:
         new = next_version(old, bump)
+        if tag_exists(f"{cfg['tag_prefix']}{new}"):
+            raise SystemExit(
+                f"Tag {cfg['tag_prefix']}{new} already exists but the version is {old}: it was probably inherited "
+                "from the boilerplate when this repository was cloned. Delete it (git push origin "
+                f":refs/tags/{cfg['tag_prefix']}{new} and git tag -d {cfg['tag_prefix']}{new}) and run the workflow again."
+            )
         today = dt.datetime.now(dt.timezone.utc).date()
         plan["version"] = new
         plan["files"] = apply_version(cfg, REPO_ROOT, old, new, today)

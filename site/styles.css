@@ -92,6 +92,11 @@ html[data-mmx-enabled="false"] .mmx-feature {
   display: none !important;
 }
 
+/* Its counterpart: shown only in apps without MiniMax (replaces an AI-only element) */
+html:not([data-mmx-enabled="false"]) .mmx-off-feature {
+  display: none !important;
+}
+
 code,
 pre,
 kbd {

@@ -13,6 +13,14 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools import bootstrap, install_harness_rules, security_audit  # noqa: E402
 
+# Assembled at runtime: bootstrap renames the literal template names in this file.
+TEMPLATE_PACKAGE = "webapp" + "_starter"
+UPSTREAM_REPO = "LegendaryLionMan/legendarylionman-" + "webapp-boilerplate"
+STATUS = json.loads((REPO_ROOT / "project-status.json").read_text(encoding="utf-8"))
+IS_TEMPLATE = STATUS.get("kind") == "template" and (REPO_ROOT / "src" / TEMPLATE_PACKAGE).is_dir()
+TEMPLATE_ONLY = pytest.mark.skipif(not IS_TEMPLATE, reason="bootstraps the pristine boilerplate; this is a generated project")
+PROJECT_ONLY = pytest.mark.skipif(IS_TEMPLATE, reason="checks a generated project")
+
 
 def _copy_repo_for_bootstrap(dest: Path) -> Path:
     ignore = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "dist", ".venv", "qa_screenshots")
@@ -25,6 +33,7 @@ def test_bootstrap_rejects_invalid_slug():
         bootstrap.validate_slug("Bad_Slug!")
 
 
+@TEMPLATE_ONLY
 def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
     sandbox = _copy_repo_for_bootstrap(tmp_path / "repo")
 
@@ -64,6 +73,25 @@ def test_bootstrap_dry_run_and_full_rename_without_mmx(tmp_path: Path):
     index_html = (sandbox / "site" / "index.html").read_text(encoding="utf-8")
     assert 'data-mmx-enabled="false"' in index_html
     assert "Aura Studio" in index_html
+    # Project onboarding only: no template checklist step or bootstrap button, own description and version.
+    assert "template-only" not in index_html and "copy-bootstrap-btn" not in index_html
+    assert "tools/bootstrap.py" not in index_html
+    assert '<meta name="description" content="Cross-device audio studio">' in index_html
+    assert '<span class="brand-meta">v0.1.0 · ' in index_html
+    assert "mmx 1.0.31+" in index_html  # other version-like text is left alone
+
+    readme = (sandbox / "README.md").read_text(encoding="utf-8")
+    assert '<h1 align="center">Aura Studio</h1>' in readme
+    assert "Cross-device audio studio" in readme
+    assert "WebApp Boilerplate</h1>" not in readme
+    assert "### 1. Set Up This Project" in readme
+    assert "Create a New App from This Template" not in readme
+    assert "tools/bootstrap.py --name" not in readme
+    assert "--template TestOrg/aura-studio" not in readme
+    assert 'href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate"' in readme
+
+    changelog = (sandbox / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.index("## [Unreleased]") < changelog.index("## [v0.1.0]")
 
     branding = json.loads((sandbox / "tools" / "branding.json").read_text(encoding="utf-8"))
     assert branding["title_white"] == "AURA"
@@ -106,6 +134,7 @@ def test_security_audit_catches_escaped_and_forward_slash_windows_paths(tmp_path
     ]
 
 
+@TEMPLATE_ONLY
 def test_bootstrap_records_lineage_and_drops_the_sibling_showcase(tmp_path: Path):
     sandbox = _copy_repo_for_bootstrap(tmp_path / "repo")
     template_version = bootstrap._template_version(sandbox)
@@ -171,3 +200,29 @@ def test_install_harness_rules_is_idempotent_non_destructive_and_reversible(tmp_
     restored = claude_md.read_text(encoding="utf-8")
     assert "# My Personal Notes" in restored
     assert install_harness_rules.START_MARKER not in restored
+
+
+@PROJECT_ONLY
+def test_generated_project_identity_is_consistent():
+    """In a generated project: one package, matching the slug, with lineage and an empty registry."""
+    slug = STATUS["slug"]
+    package = slug.replace("-", "_")
+    assert STATUS["kind"] == "project"
+    assert (REPO_ROOT / "src" / package / "__init__.py").is_file()
+    assert not (REPO_ROOT / "src" / TEMPLATE_PACKAGE).exists()
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'name = "{slug}"' in pyproject
+    assert STATUS.get("boilerplate", {}).get("repo") == UPSTREAM_REPO
+    siblings = json.loads((REPO_ROOT / "tools" / "siblings.json").read_text(encoding="utf-8"))
+    assert siblings["siblings"] == []
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Create a New App from This Template" not in readme
+    with pytest.raises(bootstrap.BootstrapError, match="already initialized"):
+        bootstrap.bootstrap_repo(root=REPO_ROOT, name="Again", slug="again-app", description="d", dry_run=True)
+
+
+def test_template_only_blocks_are_removed_with_or_without_a_final_newline():
+    block = "<!-- template-only:start -->\n<p>x</p>\n<!-- template-only:end -->"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n  {block}\nb\n") == "a\nb\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n{block}") == "a\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\r\n{block}\r\nb") == "a\r\nb"

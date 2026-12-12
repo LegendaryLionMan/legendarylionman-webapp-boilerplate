@@ -24,7 +24,8 @@ python tools/security_audit.py
 
 All commands MUST exit `0`:
 - **`pytest`**: Passes unit tests (`mmx`, `cli`, `bundler`, `bootstrap`, `install_harness_rules`), hygiene tests (root tidiness allowlist, UTF-8/no-NUL bytes, version parity, `.agents/skills/` ↔ `.github/skills/` parity, security scan), and `@pytest.mark.browser` Playwright E2E tests.
-- **`tools/qa_capture.py`**: Regenerates all 6 deterministic screenshots in `qa_screenshots/` asserting **0 console errors**, **0 page errors**, **0px horizontal overflow**, and **`>= 44×44 px` tap targets**.
+- **`tools/qa_capture.py`**: Regenerates all 6 deterministic screenshots in `qa_screenshots/` asserting **0 console errors**, **0 page errors**, **0px horizontal overflow**, and **`>= 44×44 px` tap targets**. In apps bootstrapped `--without-mmx` it skips the MiniMax views (shot 6 shows Offline instead of Models). It waits for theme toasts to clear before each shot.
+- **Both MiniMax modes**: `tests/test_e2e_browser.py` runs every layout case against the page with `data-mmx-enabled="true"` and `"false"`. In non-AI mode, no `.mmx-feature` element may render or receive focus from real Tab presses. CI's `generated app` jobs repeat the full suite inside freshly bootstrapped projects.
 - **`tools/security_audit.py`**: Reports **0** API keys, tokens, private keys, credentialed DB URIs, or hardcoded personal profile paths.
 
 ## 2. Multi-Viewport Visual Inspection (Mandatory)

@@ -269,6 +269,15 @@ def map_path(rel_path: str, identity: dict[str, str]) -> str:
     return rel_path
 
 
+def canonical_path(rel_path: str, identity: dict[str, str] | None) -> str:
+    """Inverse of ``map_path``: a derived project's path as the boilerplate names it (for the manifest)."""
+    if identity:
+        prefix = f"src/{identity['package']}/"
+        if rel_path.startswith(prefix):
+            return f"src/{TEMPLATE_PACKAGE}/" + rel_path[len(prefix):]
+    return rel_path
+
+
 def rename_text(text: str, pairs: list[tuple[str, str]]) -> str:
     for old, new in pairs:
         text = text.replace(old, new)
