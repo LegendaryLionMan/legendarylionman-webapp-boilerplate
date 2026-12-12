@@ -151,6 +151,31 @@ def test_guard_lets_only_the_release_pull_request_through(event, base, head, all
     assert ar.release_pr_of(event, {"tag_prefix": "v"}, base, head) is allowed
 
 
+def test_first_release_scans_a_configurable_number_of_commits(monkeypatch, capsys):
+    shas = [f"c{i}" for i in range(12)]
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(*cmd: str) -> str:
+        calls.append(cmd)
+        if cmd[:2] == ("git", "tag"):
+            return "v1.0.0\nv1.1.0\n"  # inherited from the boilerplate: newer than the project
+        count = int(next(a for a in cmd if a.startswith("--max-count=")).split("=")[1])
+        return "\n".join(shas[:count])
+
+    seen: list[str] = []
+    monkeypatch.setattr(ar, "_run", fake_run)
+    monkeypatch.setattr(ar, "_pulls_of", lambda repo, sha, branch: seen.append(sha) or [{"number": len(seen), "title": "x"}])
+    cfg = {**ar.DEFAULTS, "first_release_scan": 10}
+    tag, _ = ar.merged_prs_since_last_tag("o/r", cfg, current="0.1.0")
+    assert tag is None and seen == shas[:10]
+    assert "first_release_scan" in capsys.readouterr().err
+
+    seen.clear()
+    cfg["first_release_scan"] = 50  # history shorter than the limit: everything, no note
+    ar.merged_prs_since_last_tag("o/r", cfg, current="0.1.0")
+    assert seen == shas and capsys.readouterr().err == ""
+
+
 def test_last_release_tag_ignores_inherited_boilerplate_tags():
     tags = ["v1.0.0", "v1.0.1", "v1.1.0", "v0.1.0", "v0.1.1", "not-a-version", "v0.2.0-rc1"]
     # A project at 0.1.1 that was cloned from the boilerplate (with its v1.x tags).
@@ -182,6 +207,19 @@ def test_check_tag_accepts_only_the_released_version(tmp_path: Path):
     (tmp_path / cl["path"]).write_text(ar.roll_changelog(text, cl, new, DAY, [{"number": 1, "title": "x"}]), encoding="utf-8")
     assert ar.tag_mismatches(cfg, tmp_path, f"{prefix}{new}") == []
 
+    # regex entries (supported by apply_version) are checked too; date-only ones are skipped
+    (tmp_path / "about.txt").write_text(f"Version {new} (2026-01-02)\n", encoding="utf-8")
+    regex_cfg = {**cfg, "files": [
+        *cfg["files"],
+        {"path": "about.txt", "regex": r"Version \S+", "replace": "Version {version}"},
+        {"path": "about.txt", "regex": r"\(\d{4}-\d\d-\d\d\)", "replace": "({date})"},
+    ]}
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == []
+    (tmp_path / "about.txt").write_text(f"Version {old} (2026-01-02)\n", encoding="utf-8")
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == [
+        f"about.txt: regex 'Version \\\\S+' matches text without {new}"
+    ]
+
 
 def test_release_workflow_runs_only_on_a_verified_tag():
     text = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -196,5 +234,6 @@ def test_release_workflow_runs_only_on_a_verified_tag():
     assert "ref: refs/tags/${{ steps.tag.outputs.tag }}" in verify
     assert "github.ref }}" not in text  # never falls back to a branch
     assert 'tools/auto_release.py check-tag "$TAG"' in verify
+    assert '[[ "$TAG" =~ ^v[0-9]+' in verify and "grep -E" not in verify  # grep matches per line
     assert 'pytest tests/ -q -m "not browser"' in verify
     assert "moved from" in publish and "--verify-tag" in publish

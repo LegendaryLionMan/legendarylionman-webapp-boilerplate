@@ -212,6 +212,25 @@ def test_bundler_inlines_any_attribute_order_and_keeps_media_and_module(tmp_path
         ('<div style="background:url(pic.png)"></div>', {"pic.png": PNG}, "still references"),
         ('<video poster="p.png"><source src="v.mp4"></video>', {"p.png": PNG, "v.mp4": b"x"}, "still references"),
         ('<script>navigator.serviceWorker.register("sw.js")</script>', {}, "service worker"),
+        # a quoted '>' must not cut the tag short and hide the reference after it
+        ("<img alt='2 > 1' src='https://cdn.example.com/a.png'>", {}, "external"),
+        ('<div title="a>b" style="background:url(pic.png)"></div>', {"pic.png": PNG}, "still references"),
+        # inlined code must be self-contained
+        ('<script type="module" src="m.mjs"></script>', {"m.mjs": "import { x } from './dep.js';\nx();"}, "import"),
+        ('<script type="module" src="m.mjs"></script>', {"m.mjs": "import './side.js';"}, "import"),
+        ('<script src="c.js"></script>', {"c.js": "import('./lazy.js').then(m => m.go());"}, "import"),
+        ('<script type="module">export * from "./re.js";</script>', {}, "import"),
+        # stylesheets whose meaning inlining would change
+        ('<link rel="alternate stylesheet" title="Dark" href="dark.css">', {"dark.css": "body{}"}, "alternate or disabled"),
+        ('<link rel="stylesheet" href="a.css" disabled>', {"a.css": "body{}"}, "alternate or disabled"),
+        # fetches the old scan did not see
+        ('<a href="#top" style="background:url(pic.png)">t</a>', {"pic.png": PNG}, "still references"),
+        ('<a href="#top" ping="https://tracker.example/">t</a>', {}, "still references"),
+        ('<svg><use xlink:href="sprite.svg#i"></use></svg>', {"sprite.svg": "<svg/>"}, "still references"),
+        ('<meta http-equiv="refresh" content="0; url=https://example.com/">', {}, "still references"),
+        ('<meta http-equiv="refresh" content="5;URL=\'next.html\'">', {}, "still references"),
+        ("<style>.a { background: image-set('pic.png' 1x) }</style>", {"pic.png": PNG}, "image-set"),
+        ('<link rel="stylesheet" href="a.css">', {"a.css": '.a{background:-webkit-image-set("p.png" 1x)}', "p.png": PNG}, "image-set"),
     ],
 )
 def test_bundler_refuses_what_it_cannot_make_offline(tmp_path: Path, head: str, files: dict, match: str):
@@ -219,6 +238,27 @@ def test_bundler_refuses_what_it_cannot_make_offline(tmp_path: Path, head: str, 
     with pytest.raises(ValueError, match=match):
         bundler.build_standalone_html(site, tmp_path / "out.html")
     assert not (tmp_path / "out.html").exists()
+
+
+def test_bundler_leaves_markup_inside_code_and_text_alone(tmp_path: Path):
+    js = 'el.innerHTML = "<img src=\'icon.png\'>"; // <link rel="stylesheet" href="x.css">\n'
+    site = _site(
+        tmp_path,
+        '<title>a <img src="t.png"> b</title>'
+        '<!-- <img src="old.png"> -->'
+        '<link rel="stylesheet" title="Main" id="main-css" href="a.css">'
+        "<img alt='2 > 1' src='icon.png'>"
+        '<script src="app.js"></script>'
+        "<script type=\"module\">const m = await import('data:text/javascript,export default 1');</script>",
+        {"a.css": ".a{background:image-set(url(icon.png) 1x)}", "icon.png": PNG, "app.js": js},
+    )
+    html = bundler.build_standalone_html(site, tmp_path / "out.html").read_text(encoding="utf-8")
+    assert js.strip() in html  # the JavaScript string kept its quotes: not rewritten as markup
+    assert '<title>a <img src="t.png"> b</title>' in html and '<!-- <img src="old.png"> -->' in html
+    assert '<style data-inlined-from="a.css" title="Main" id="main-css">' in html
+    assert 'alt="2 &gt; 1" src="data:image/png;base64,' in html  # the image after a quoted ">" was inlined
+    assert "image-set(url(\"data:image/png;base64," in html
+    assert bundler.find_unbundled_references(html) == []
 
 
 def test_bundler_refuses_files_outside_the_site_and_reports_missing_ones(tmp_path: Path):
@@ -264,6 +304,38 @@ def test_doctor_reports_broken_inputs_and_strict_fails(tmp_path: Path, monkeypat
     assert {k for k, v in out["checks"].items() if not v["ok"]} == {"manifest", "icons", "service_worker", "project_status"}
     assert cli.main(["doctor", "--strict"]) == 1
     capsys.readouterr()
+
+
+def test_doctor_reads_icon_token_lists_and_real_manifest_links(tmp_path: Path):
+    site = _broken_site(tmp_path)
+    manifest = json.loads((site / "manifest.webmanifest").read_text(encoding="utf-8"))
+    manifest["icons"] = [
+        {"src": "icons/icon-512.png", "sizes": "192x192 512x512", "type": "image/png", "purpose": "any maskable"},
+        {"src": "icons/icon-192.png", "sizes": ["192x192"], "purpose": {"x": 1}},  # malformed: ignored, no crash
+    ]
+    (site / "manifest.webmanifest").write_text(json.dumps(manifest), encoding="utf-8")
+    index = (site / "index.html").read_text(encoding="utf-8")
+    (site / "index.html").write_text(index.replace('rel="manifest"', "rel='manifest'"), encoding="utf-8")
+    checks = cli.site_checks(site)
+    assert checks["icons"]["ok"] is True and checks["manifest_link"]["ok"] is True
+
+    commented = index.replace('<link rel="manifest" href="manifest.webmanifest">', '<!-- <link rel="manifest" href="manifest.webmanifest"> -->')
+    assert commented != index
+    (site / "index.html").write_text(commented, encoding="utf-8")
+    assert cli.site_checks(site)["manifest_link"]["ok"] is False
+
+
+def test_doctor_reports_unreadable_site_files_instead_of_crashing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys):
+    site = _broken_site(tmp_path)
+    (site / "index.html").write_bytes(b"\xff\xfe<html>")
+    (site / "sw.js").write_bytes(b"\xff\xfe const SHELL = [];")
+    checks = cli.site_checks(site)
+    assert checks["site_index"] == {"ok": False, "detail": "site/index.html unreadable (UnicodeDecodeError)"}
+    assert checks["service_worker"]["ok"] is False and "unreadable" in checks["service_worker"]["detail"]
+    monkeypatch.setattr(cli, "SITE_DIR", site)
+    monkeypatch.setattr(cli, "mmx_doctor", lambda: _mmx_info(None))
+    assert cli.main(["doctor", "--strict"]) == 1
+    assert json.loads(capsys.readouterr().out)["site_ready"] is False
 
 
 def test_doctor_strict_passes_on_the_real_site_without_mmx(monkeypatch: pytest.MonkeyPatch, capsys):

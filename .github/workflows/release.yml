@@ -46,7 +46,9 @@ jobs:
             echo "::error::Run this workflow on a release tag, or give the tag input. A branch ($REF_NAME) is never released."
             exit 1
           fi
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          # Whole-string match: a value with a newline or spaces never reaches GITHUB_OUTPUT.
+          # (Such a value would also key its own concurrency group; it is rejected here.)
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::'$TAG' is not a release tag (vMAJOR.MINOR.PATCH)."
             exit 1
           fi

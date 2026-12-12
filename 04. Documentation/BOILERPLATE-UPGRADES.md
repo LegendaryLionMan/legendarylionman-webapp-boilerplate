@@ -69,7 +69,7 @@ Patterns use POSIX paths: exact paths, `prefix/**`, and globs.
    - line endings follow the working copy, so a CRLF checkout (`core.autocrlf=true`) does not turn every line into a conflict.
 4. The work happens on `chore/boilerplate-upgrade-vX.Y.Z` (clean tree required). Without conflicts the lineage block is updated; with conflicts resolve them, then record the version with `adopt --version X.Y.Z`.
 5. **`--managed-only`** applies the `managed` files and writes the release's `merge` files to `pending`; `version` reports `partial` until a later `upgrade --apply` (without the flag) brings them in, clears `pending` and moves `version`/`revision`. Running the full apply again afterwards is a no-op.
-6. **Recovering an overstated lineage.** Before 1.1.x, `--managed-only` moved `version` to the target even though merge files were skipped, so a later plan never showed them again. If that happened, re-plan from the release you really merged everything from: `upgrade --plan --from X.Y.Z`, then `upgrade --apply --from X.Y.Z`. Files already applied come out `unchanged`.
+6. **Recovering an overstated lineage.** Before 1.1.x, `--managed-only` moved `version` to the target even though merge files were skipped, so a later plan never showed them again. If that happened, re-plan from the release you really merged everything from: `upgrade --plan --from X.Y.Z`, then `upgrade --apply --from X.Y.Z`. Files already applied come out `unchanged`. Adding `--managed-only` to the `--from` apply records `X.Y.Z` as the baseline with the merge files as `pending`, and a later plain `upgrade --apply` brings them in.
 
 ---
 
@@ -127,6 +127,6 @@ Some fleet-wide fixes live in files the upgrade never touches (`site/**`), so ea
 1. Name caches after both the app and its scope (`<slug>:<scope path>:v<N>`).
 2. Delete only caches with that prefix, plus the app's own pre-scoping name.
 3. Read with `caches.open(CACHE).then((c) => c.match(request))`, not the global `caches.match`.
-4. Wrap runtime `cache.put` in `event.waitUntil`, and cache only same-scope requests.
+4. Wrap runtime `cache.put` in `event.waitUntil` (with a `.catch`, so a failed write never fails the fetch), and cache only same-scope `200` responses: `cache.put` rejects partial `206` responses.
 
 Installed copies download the shell once more on their next visit; nothing else migrates.

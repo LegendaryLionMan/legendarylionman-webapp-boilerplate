@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 from . import APP_NAME, APP_SLUG, __version__
-from .bundler import build_standalone_html
 from . import mmx as mmx_client
+from .bundler import build_standalone_html, link_tags
 from .mmx import LATEST_MODELS, mmx_doctor
 from .paths import DIST_DIR, DOCS_DIR, LIFECYCLE_DIRS, PROJECT_STATUS_PATH, REPO_ROOT, SITE_DIR
 
@@ -50,6 +50,7 @@ class ProjectStatusError(ValueError):
 
 
 STATUS_STRING_KEYS = ("name", "slug", "kind", "stage", "focus")
+STATUS_REQUIRED_KEYS = ("name", "slug")  # every status file the boilerplate writes carries these
 
 
 def read_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
@@ -64,6 +65,9 @@ def read_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
         raise ProjectStatusError(f"{status_path}: malformed JSON ({exc})") from exc
     if not isinstance(data, dict):
         raise ProjectStatusError(f"{status_path}: expected a JSON object, found {type(data).__name__}")
+    missing = [key for key in STATUS_REQUIRED_KEYS if key not in data]
+    if missing:
+        raise ProjectStatusError(f"{status_path}: missing required key(s) {', '.join(map(repr, missing))}")
     for key in STATUS_STRING_KEYS:
         if key in data and not isinstance(data[key], str):
             raise ProjectStatusError(f"{status_path}: {key!r} must be a string")
@@ -82,16 +86,21 @@ def _load_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None
 
 def _write_json_atomic(path: Path, data: dict) -> None:
     tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    os.replace(tmp, path)
+    try:
+        tmp.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)  # gone after a successful replace; removes the leftover otherwise
 
 
 def cmd_status(args: argparse.Namespace) -> int:
     """Show or update project-status.json.
 
     An absent file is created (with defaults) only when ``--stage`` or ``--focus`` asks for an
-    update. A file that exists but is unreadable, malformed or schema-invalid is never
-    replaced: the command fails and the original bytes stay as they were.
+    update. A file that exists but is unreadable, malformed or schema-invalid (not an object,
+    ``name`` or ``slug`` missing, a known key that is not a string, an unknown stage) is never
+    replaced: the command fails and the original bytes stay as they were. A failed write leaves
+    no temp file behind and is reported as an error.
     """
     status_path = Path(args.file) if getattr(args, "file", None) else PROJECT_STATUS_PATH
     try:
@@ -117,7 +126,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         data["focus"] = args.focus.strip()
         changed = True
     if changed:
-        _write_json_atomic(status_path, data)
+        try:
+            _write_json_atomic(status_path, data)
+        except OSError as exc:
+            print(f"ERROR: {status_path}: could not be written ({exc}); it was not changed.", file=sys.stderr)
+            return 1
 
     stage = str(data.get("stage", "00"))
     stage_dir = LIFECYCLE_DIRS.get(stage)
@@ -135,12 +148,31 @@ def _check(ok: bool, detail: str) -> dict[str, object]:
     return {"ok": bool(ok), "detail": detail}
 
 
+def _read_site_text(path: Path) -> tuple[str | None, str | None]:
+    """(text, None), or (None, why it cannot be used): a broken file is a failed check, not a crash."""
+    try:
+        return path.read_bytes().decode("utf-8"), None
+    except FileNotFoundError:
+        return None, "missing"
+    except (OSError, UnicodeDecodeError) as exc:
+        return None, f"unreadable ({exc.__class__.__name__})"
+
+
+def _tokens_of(value: object, default: str = "") -> list[str]:
+    """A Web Manifest token list (``sizes``, ``purpose``): space-separated, case-insensitive."""
+    return (value if isinstance(value, str) else default).lower().split()
+
+
 def site_checks(site_dir: Path = SITE_DIR) -> dict[str, dict[str, object]]:
     """Static readiness of the site and its PWA layer, without a browser or network."""
     checks: dict[str, dict[str, object]] = {}
-    index = site_dir / "index.html"
-    index_html = index.read_text(encoding="utf-8") if index.is_file() else ""
-    checks["site_index"] = _check(bool(index_html), "site/index.html present" if index_html else "site/index.html missing")
+    index_html, index_problem = _read_site_text(site_dir / "index.html")
+    if index_html is not None and not index_html.strip():
+        index_problem = "empty"
+    checks["site_index"] = _check(
+        index_problem is None, f"site/index.html {index_problem}" if index_problem else "site/index.html present"
+    )
+    index_html = index_html or ""
 
     manifest_path = site_dir / "manifest.webmanifest"
     manifest: dict | None = None
@@ -160,7 +192,12 @@ def site_checks(site_dir: Path = SITE_DIR) -> dict[str, dict[str, object]]:
     icons = manifest.get("icons") if manifest is not None and isinstance(manifest.get("icons"), list) else []
     sources = [icon.get("src") for icon in icons if isinstance(icon, dict)]
     missing_icons = [src for src in sources if not src or not (site_dir / str(src)).is_file()]
-    sizes = {(icon.get("sizes"), icon.get("purpose", "any")) for icon in icons if isinstance(icon, dict)}
+    sizes = {
+        (size, purpose)
+        for icon in icons if isinstance(icon, dict)
+        for size in _tokens_of(icon.get("sizes"))
+        for purpose in _tokens_of(icon.get("purpose"), "any")
+    }
     has_required = {("192x192", "any"), ("512x512", "any")} <= sizes
     checks["icons"] = _check(
         bool(icons) and not missing_icons and has_required,
@@ -168,18 +205,21 @@ def site_checks(site_dir: Path = SITE_DIR) -> dict[str, dict[str, object]]:
         else ("declared icons present" if has_required else "needs 192x192 and 512x512 icons"),
     )
 
-    sw = site_dir / "sw.js"
+    sw_text, sw_problem = _read_site_text(site_dir / "sw.js")
     shell_missing: list[str] = []
-    if sw.is_file():
-        match = re.search(r"const SHELL = \[(.*?)\];", sw.read_text(encoding="utf-8"), re.DOTALL)
+    if sw_text is not None:
+        match = re.search(r"const SHELL = \[(.*?)\];", sw_text, re.DOTALL)
         shell = re.findall(r"'([^']+)'", match.group(1)) if match else []
         shell_missing = [rel for rel in shell if rel != "./" and not (site_dir / rel).is_file()]
         detail = (f"service worker precaches missing files: {shell_missing}" if shell_missing
                   else ("service worker shell complete" if shell else "sw.js has no SHELL list"))
         checks["service_worker"] = _check(bool(shell) and not shell_missing, detail)
     else:
-        checks["service_worker"] = _check(False, "site/sw.js missing")
-    linked = 'rel="manifest"' in index_html
+        checks["service_worker"] = _check(False, f"site/sw.js {sw_problem}")
+    linked = any(
+        "manifest" in _tokens_of(link.get("rel")) and (link.get("href") or "").strip()
+        for link in link_tags(index_html)
+    )
     checks["manifest_link"] = _check(linked, "index.html links the manifest" if linked else "index.html does not link the manifest")
     return checks
 

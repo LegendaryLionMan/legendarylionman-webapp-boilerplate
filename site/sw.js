@@ -58,9 +58,11 @@ function inScope(request) {
 
 /* Store a good same-scope response; the worker stays alive until the write is done. */
 function keep(event, request, response) {
-  if (response.ok && response.type === 'basic' && inScope(request)) {
+  // 200 only: cache.put() rejects partial (206) responses to Range requests.
+  if (response.status === 200 && response.type === 'basic' && inScope(request)) {
     const copy = response.clone();
-    event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+    // A failed write (quota, storage cleared) must not fail the event: the response is still served.
+    event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {}));
   }
   return response;
 }

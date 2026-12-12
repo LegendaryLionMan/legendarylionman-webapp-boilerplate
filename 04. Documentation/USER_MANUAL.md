@@ -98,10 +98,11 @@ Once `site/` is deployed over HTTPS (or served locally with `python -m webapp_st
 
 `cli build` inlines a small, fixed subset and refuses everything else, so a build never ships a file that silently fetches or breaks:
 
-- `<link rel="stylesheet">` in any attribute order. Its `media` is kept, and relative `url(...)` images and fonts in the CSS become `data:` URIs.
-- `<script src>` with its `type="module"`, `nomodule`, `id` and `data-*` attributes. `defer`/`async` work only on module scripts: put classic scripts at the end of `<body>`.
+- `<link rel="stylesheet">` in any attribute order. Its `media`, `title`, `id`, `class` and `nonce` are kept, and relative `url(...)` images and fonts in the CSS become `data:` URIs.
+- `<script src>` with its `type="module"`, `nomodule`, `id` and `data-*` attributes. `defer`/`async` work only on module scripts: put classic scripts at the end of `<body>`. Inlined scripts must be self-contained: no `import` of other files.
 - `<img src>`. A `?query` or `#fragment` on a local file is ignored.
-- **Refused:** external or protocol-relative (`//cdn…`) references, `@import`, `srcset`, `<source>`/`poster` media, `preload`/`icon` links outside the PWA block, and files outside `site/`.
+- **Refused:** external or protocol-relative (`//cdn…`) references, `@import`, `srcset`, bare `image-set()` strings, `<source>`/`poster` media, `preload`/`icon` links outside the PWA block, alternate or `disabled` stylesheets, `ping`, `xlink:href`, a `<meta>` refresh, `import` left in scripts, and files outside `site/`.
+- Markup inside comments, scripts, `<textarea>` and `<title>` is never rewritten. `fetch()` or `new Worker()` calls in your code cannot be detected: keep them out of offline builds.
 
 ---
 
