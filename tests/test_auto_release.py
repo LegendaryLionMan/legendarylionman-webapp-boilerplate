@@ -207,6 +207,19 @@ def test_check_tag_accepts_only_the_released_version(tmp_path: Path):
     (tmp_path / cl["path"]).write_text(ar.roll_changelog(text, cl, new, DAY, [{"number": 1, "title": "x"}]), encoding="utf-8")
     assert ar.tag_mismatches(cfg, tmp_path, f"{prefix}{new}") == []
 
+    # regex entries (supported by apply_version) are checked too; date-only ones are skipped
+    (tmp_path / "about.txt").write_text(f"Version {new} (2026-01-02)\n", encoding="utf-8")
+    regex_cfg = {**cfg, "files": [
+        *cfg["files"],
+        {"path": "about.txt", "regex": r"Version \S+", "replace": "Version {version}"},
+        {"path": "about.txt", "regex": r"\(\d{4}-\d\d-\d\d\)", "replace": "({date})"},
+    ]}
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == []
+    (tmp_path / "about.txt").write_text(f"Version {old} (2026-01-02)\n", encoding="utf-8")
+    assert ar.tag_mismatches(regex_cfg, tmp_path, f"{prefix}{new}") == [
+        f"about.txt: regex 'Version \\\\S+' matches text without {new}"
+    ]
+
 
 def test_release_workflow_runs_only_on_a_verified_tag():
     text = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -221,5 +234,6 @@ def test_release_workflow_runs_only_on_a_verified_tag():
     assert "ref: refs/tags/${{ steps.tag.outputs.tag }}" in verify
     assert "github.ref }}" not in text  # never falls back to a branch
     assert 'tools/auto_release.py check-tag "$TAG"' in verify
+    assert '[[ "$TAG" =~ ^v[0-9]+' in verify and "grep -E" not in verify  # grep matches per line
     assert 'pytest tests/ -q -m "not browser"' in verify
     assert "moved from" in publish and "--verify-tag" in publish

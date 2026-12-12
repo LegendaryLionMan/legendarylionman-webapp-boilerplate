@@ -9,27 +9,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - **Installing or updating one app no longer empties another app's offline copy (B01).** All GitHub Pages sites of one owner share one origin and its Cache Storage.
   - `site/sw.js` used to delete every cache but its own on activation. Caches are now named `<slug>:<scope path>:v<VERSION>`, and the worker deletes only its own older versions and its own pre-scoping cache.
-  - Reads go through its own cache (`caches.open(CACHE).match`), not every cache of the origin.
-  - Runtime writes are awaited with `event.waitUntil` and limited to same-scope requests.
+  - Reads go through its own cache (`caches.open(CACHE).then((cache) => cache.match(request))`), not every cache of the origin.
+  - Runtime writes are awaited with `event.waitUntil` and limited to same-scope `200` responses (a partial `206` or a failed write no longer raises a service worker error).
   - A failed precache removes its half-made cache and leaves the working version in charge.
   - A browser test installs three apps on one loopback origin (two sharing a slug), one unrelated cache and a legacy cache. It then runs a failed and a successful update, stops the server, and opens every app offline in new tabs.
   - `CACHE` is now `VERSION` (a number): raise it after changing shell files.
 - **The single-file build supports a defined subset and refuses the rest (B08).**
   - Stylesheet links and scripts are found in any attribute order. `media` is kept (print CSS stayed on screen before), and so is `type="module"` (it was stripped, which turned `export` into a syntax error). A `?query` on a local file works.
   - Relative CSS `url()` images and fonts are inlined as `data:` URIs.
+  - The page is read with a small tokenizer instead of regexes over the whole file:
+    - a `>` inside a quoted attribute value no longer cuts a tag short and hides the reference after it;
+    - comments and the bodies of `<script>`, `<style>`, `<textarea>` and `<title>` are never treated as markup, so `"<img src='icon.png'>"` inside JavaScript is left exactly as written.
+  - An inlined stylesheet keeps `title`, `id`, `class` and `nonce` as well as `media`.
   - A strict build fails on:
     - protocol-relative and external references;
-    - any `@import`, `srcset`, `<source>`/`poster` media and leftover `preload`/`icon` links;
+    - any `@import`, `srcset`, bare `image-set()` strings, `<source>`/`poster` media and leftover `preload`/`icon` links;
+    - `ping`, `xlink:href` and a `<meta>` refresh to another page, also on `<a>` (whose `href` stays allowed);
+    - `import` statements and `import()` calls left in inlined scripts (they would resolve against the standalone file);
+    - alternate and `disabled` stylesheets, which inlining would always apply;
     - a non-module `defer`/`async` script, and files outside `site/`.
+  - Runtime requests in script code (`fetch`, `new Worker`) cannot be detected: keep them out of offline builds.
   - New browser tests open the starter bundle (AI and non-AI) and a fixture from an empty folder, with no network and service workers blocked. They check print media, module execution, the inlined CSS image, zero requests and a real theme switch.
 - **`doctor` tells the truth (B10).**
   - It checks `project-status.json` (with the same validation as `status`), the manifest (JSON, required keys), the declared icon files (192 and 512 px), the service worker shell inventory and the manifest link. It reports a `checks` map, and `pwa_ready` is false when any of them fails.
+  - Icon `sizes` and `purpose` are read as token lists (`"192x192 512x512"`, `"any maskable"`). The manifest link must be a real `<link rel="manifest" href>`, not a commented-out one, in either quote style.
+  - An unreadable or non-UTF-8 `index.html` or `sw.js` is a failed check, not a traceback.
   - `mmx` reports `supported` against the minimum 1.0.31, separately from `installed`.
   - New `doctor --strict` exits 1 on any failing check. `--require-mmx` now also rejects an mmx version that is installed but unsupported.
   - Without mmx the base app still passes. CI runs `doctor --strict`.
 - **Release assets are built only from a verified tag (B17).** `release.yml` runs only by dispatch: release on merge starts it on the new tag, or the owner runs it with an existing tag. Pushing a tag or publishing a release starts nothing. It:
-  - refuses branches and non-`vX.Y.Z` refs;
-  - checks the tag against every version field and the CHANGELOG with the new `auto_release.py check-tag`;
+  - refuses branches and non-`vX.Y.Z` refs, matching the whole value (a tag input with a newline is refused);
+  - checks the tag against every version field and the CHANGELOG with the new `auto_release.py check-tag`, including `regex` fields whose replacement carries `{version}`;
   - runs the non-browser tests at that commit;
   - uploads from a separate job, the only one with write permission, after confirming the tag still points at the verified commit.
   

@@ -383,8 +383,16 @@ def tag_mismatches(cfg: dict, root: Path, tag: str) -> list[str]:
     if current != version:
         problems.append(f"{cfg['version_file']['path']} has {current}, the tag says {version}")
     for entry in cfg["files"]:
-        if "pattern" in entry:
-            text = (root / entry["path"]).read_text(encoding="utf-8")
+        text = (root / entry["path"]).read_text(encoding="utf-8")
+        if "regex" in entry:  # the same precedence as apply_version
+            if "{version}" not in entry.get("replace", ""):
+                continue  # a date-only field: nothing to compare with the tag
+            matches = [m.group(0) for m in re.finditer(entry["regex"], text)]
+            if not matches:
+                problems.append(f"{entry['path']}: regex {entry['regex']!r} not found")
+            elif any(version not in found for found in matches):
+                problems.append(f"{entry['path']}: regex {entry['regex']!r} matches text without {version}")
+        elif "pattern" in entry:
             if not re.search(_pattern_regex(entry["pattern"], version), text):
                 problems.append(f"{entry['path']}: {entry['pattern'].replace('{version}', version)!r} not found")
     changelog = (root / cfg["changelog"]["path"]).read_text(encoding="utf-8")

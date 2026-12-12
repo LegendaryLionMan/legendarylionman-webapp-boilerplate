@@ -127,6 +127,6 @@ Some fleet-wide fixes live in files the upgrade never touches (`site/**`), so ea
 1. Name caches after both the app and its scope (`<slug>:<scope path>:v<N>`).
 2. Delete only caches with that prefix, plus the app's own pre-scoping name.
 3. Read with `caches.open(CACHE).then((c) => c.match(request))`, not the global `caches.match`.
-4. Wrap runtime `cache.put` in `event.waitUntil`, and cache only same-scope requests.
+4. Wrap runtime `cache.put` in `event.waitUntil` (with a `.catch`, so a failed write never fails the fetch), and cache only same-scope `200` responses: `cache.put` rejects partial `206` responses.
 
 Installed copies download the shell once more on their next visit; nothing else migrates.
