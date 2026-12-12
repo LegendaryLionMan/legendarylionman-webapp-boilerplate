@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.2] - 2026-12-12
+
 ### Fixed
 - **Generated projects pass their own test suite.** Four tests assumed the template's own identity: the registry, the self-version, the rename and the lineage. A fifth missed the files under the renamed package. Every new app failed these.
   - Manifest classification now maps `src/<package>/` back to the boilerplate's path (`boilerplate_upgrade.canonical_path`).
@@ -35,6 +37,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Your README intro and onboarding steps, if they still describe the template.
   - In `CHANGELOG.md`: an `## [Unreleased]` heading above the newest version.
 - If your repository was **cloned** from the boilerplate (not created with *Use this template*), it may carry the boilerplate's tags. Release on merge now ignores tags newer than your version. A clash is reported when your own version reaches one of them: delete it then, with `git push origin :refs/tags/vX.Y.Z`.
+
+### Pull requests
+- fix: generated projects pass their own suite, non-AI QA, project onboarding (#10)
 
 ## [v1.1.1] - 2026-12-12
 
