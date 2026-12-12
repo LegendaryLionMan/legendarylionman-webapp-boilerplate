@@ -47,6 +47,8 @@ DEFAULTS = {
     "branch": "main",
     "tag_prefix": "v",
     "minor_threshold": 5,
+    # A project's first release (no tag of its own yet) looks at this many first-parent commits.
+    "first_release_scan": 500,
     "files": [],
     "after_bump": [],
     "setup": "",
@@ -231,9 +233,6 @@ def _pulls_of(repo: str, ref: str, branch: str) -> list[dict]:
     return json.loads(out or "[]")
 
 
-NO_TAG_COMMIT_LIMIT = 200
-
-
 def last_release_tag(tags: list[str], current: str, prefix: str = "v") -> str | None:
     """Newest ``<prefix>X.Y.Z`` tag that is not newer than the project's version.
 
@@ -259,7 +258,15 @@ def merged_prs_since_last_tag(repo: str, cfg: dict, current: str | None = None) 
     if tag:
         shas = _run("git", "rev-list", "--first-parent", f"{tag}..HEAD").split()
     else:
-        shas = _run("git", "rev-list", "--first-parent", f"--max-count={NO_TAG_COMMIT_LIMIT}", "HEAD").split()
+        limit = int(cfg.get("first_release_scan", DEFAULTS["first_release_scan"]))
+        shas = _run("git", "rev-list", "--first-parent", f"--max-count={limit + 1}", "HEAD").split()
+        if len(shas) > limit:
+            shas = shas[:limit]
+            print(
+                f"Note: first release; only the newest {limit} commits were checked for merged pull requests "
+                '(raise "first_release_scan" in tools/release.json to count more).',
+                file=sys.stderr,
+            )
     return tag, prs_until_release([_pulls_of(repo, sha, cfg["branch"]) for sha in shas])
 
 

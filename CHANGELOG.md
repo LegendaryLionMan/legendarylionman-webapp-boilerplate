@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Non-AI pages hide the MiniMax sentence, metric tile and shortcut hints, and show an *Installable* tile and a `1 / 3` shortcut row instead.
 - **Bootstrap changes only the version pill** in `site/index.html`. Before, it rewrote every `vX.Y.Z` on the page.
 - **`tools/auto_release.py` handles a project's first releases.**
-  - A repository without any tag no longer crashes `prepare`: it counts PRs over the last 200 commits.
+  - A repository without any tag no longer crashes `prepare`: its first release counts the PRs of the newest 500 first-parent commits (`"first_release_scan"` in `tools/release.json`; a note says when the limit cut the history short).
   - Tags inherited from the boilerplate (`v1.0.0`, `v1.1.0` in a clone) are ignored when looking for the last release, because they are newer than the project's version.
   - A release whose tag already exists stops with instructions, instead of reusing that tag on the wrong commit.
 - **`tools/bootstrap.py` can no longer lose work.**

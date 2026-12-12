@@ -152,7 +152,7 @@ def _is_upstream_reference(rel_posix: str, patterns: list[str]) -> bool:
 
 _SIBLINGS_SECTION_RE = re.compile(r"## Built with This Boilerplate\n.*?<!-- siblings:end -->.*?\n---\n\n", re.DOTALL)
 _SIBLINGS_NAV_RE = re.compile(r'[ \t]*<a href="#built-with-this-boilerplate">[^<]*</a> ·\n')
-_TEMPLATE_ONLY_RE = re.compile(r"[ \t]*<!-- template-only:start[^>]*-->.*?<!-- template-only:end -->[ \t]*\r?\n", re.DOTALL)
+_TEMPLATE_ONLY_RE = re.compile(r"[ \t]*<!-- template-only:start[^>]*-->.*?<!-- template-only:end -->[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 _BRAND_VERSION_RE = re.compile(r'(<span class="brand-meta">v)\d+\.\d+\.\d+')
 _META_DESCRIPTION_RE = re.compile(r'(<meta name="description" content=")[^"]*(")')
 

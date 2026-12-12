@@ -219,3 +219,10 @@ def test_generated_project_identity_is_consistent():
     assert "Create a New App from This Template" not in readme
     with pytest.raises(bootstrap.BootstrapError, match="already initialized"):
         bootstrap.bootstrap_repo(root=REPO_ROOT, name="Again", slug="again-app", description="d", dry_run=True)
+
+
+def test_template_only_blocks_are_removed_with_or_without_a_final_newline():
+    block = "<!-- template-only:start -->\n<p>x</p>\n<!-- template-only:end -->"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n  {block}\nb\n") == "a\nb\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n{block}") == "a\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\r\n{block}\r\nb") == "a\r\nb"
