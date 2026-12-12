@@ -162,5 +162,20 @@ def test_version_consistency_across_project_metadata():
     assert f"v{__version__}" in readme
 
 
+
+def test_header_banner_corners_are_transparent():
+    """The banner is a rounded card; pixels outside its corners must be see-through."""
+    import pytest
+
+    Image = pytest.importorskip("PIL.Image")
+    with Image.open(REPO_ROOT / "04. Documentation" / "header-banner.png") as im:
+        assert im.mode == "RGBA"
+        w, h = im.size
+        assert (w, h) == (2240, 720)
+        for xy in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
+            assert im.getpixel(xy)[3] == 0, f"opaque corner pixel at {xy}"
+        assert im.getpixel((w // 2, h // 2))[3] == 255
+
+
 def test_security_audit_passes_cleanly():
     assert security_audit.scan_repo(REPO_ROOT) == []
