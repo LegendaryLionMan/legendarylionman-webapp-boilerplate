@@ -141,6 +141,9 @@ python tools/boilerplate_upgrade.py upgrade --apply
 
 Your own files — README, CHANGELOG, `site/`, `pyproject.toml`, the `00`–`03` stage docs, branding and screenshots — are never touched; the upgrade notes describe any manual follow-up for them. If a merge leaves conflict markers, resolve them and run `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>`. Projects created before lineage tracking start with `adopt` as well.
 
+- **`unverified`**: a project created with GitHub's *Use this template* (or from a downloaded archive) cannot prove which boilerplate commit it started from. Run `python tools/boilerplate_upgrade.py verify --write` once: it finds the upstream commit whose managed files match yours and records it. Until then `upgrade --apply` refuses to merge, because a wrong base could overwrite your changes.
+- **`partial`**: `upgrade --apply --managed-only` brought only the managed files; the merge files (`AGENTS.md`, `ci.yml`, `cli.py`, …) are listed as pending and your recorded version stays where it was. Run `upgrade --apply` without the flag to finish.
+
 To show your public project in the boilerplate's **Built with This Boilerplate** gallery, open a PR upstream that adds it to `tools/siblings.json` (see `04. Documentation/PROJECTS.md`).
 
 Once it is registered, the README of your project ends with a **Related repos** section that links the boilerplate and the other public siblings. The boilerplate maintainer renders it with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`; `fleet` reports `missing` or `stale` when a section has to be rendered again.

@@ -132,6 +132,39 @@ def resolve_upstream_revision(version: str, repo: str = UPSTREAM_REPO) -> str | 
     return refs.get(f"refs/tags/v{version}^{{}}") or refs.get(f"refs/tags/v{version}")
 
 
+def _git_out(root: Path, *args: str) -> str | None:
+    try:
+        out = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else None
+
+
+def _repo_of_url(url: str | None) -> str | None:
+    match = re.search(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url or "")
+    return match.group(1).lower() if match else None
+
+
+def resolve_source(root: Path, template_version: str | None, *, resolve_revision: bool = True) -> dict[str, object]:
+    """Which boilerplate commit this checkout is, and whether that is proven.
+
+    Verified when the checkout's HEAD is the commit of the version's tag upstream, or when it
+    is a clone of the boilerplate whose HEAD is on one of its remote branches. A copy made
+    with "Use this template" (a new first commit) or a copy without Git cannot be proven:
+    the revision stays unset and ``boilerplate_upgrade.py verify`` finds it later. The
+    tag's commit is never recorded in place of an unproven HEAD.
+    """
+    head = _git_out(root, "rev-parse", "HEAD") if (root / ".git").exists() else None
+    if head and resolve_revision and template_version:
+        tag_commit = resolve_upstream_revision(template_version)
+        if tag_commit and tag_commit == head:
+            return {"revision": head, "verified": True, "source_revision": head}
+    if head and _repo_of_url(_git_out(root, "remote", "get-url", "origin")) == UPSTREAM_REPO.lower():
+        if _git_out(root, "branch", "-r", "--contains", head):
+            return {"revision": head, "verified": True, "source_revision": head}
+    return {"revision": None, "verified": False, "source_revision": head}
+
+
 def _upstream_reference_patterns(root: Path) -> list[str]:
     manifest = root / "tools" / "boilerplate-manifest.json"
     if not manifest.is_file():
@@ -309,8 +342,13 @@ def bootstrap_repo(
     _preflight(root, pkg)
 
     template_version = _template_version(root)
-    if upstream_revision is None and resolve_revision and template_version and not dry_run:
-        upstream_revision = resolve_upstream_revision(template_version)
+    if upstream_revision is not None:
+        source: dict[str, object] = {"revision": upstream_revision, "verified": True, "source_revision": upstream_revision}
+    elif dry_run:
+        source = {"revision": None, "verified": False, "source_revision": None}
+    else:
+        source = resolve_source(root, template_version, resolve_revision=resolve_revision)
+    upstream_revision = source["revision"]  # type: ignore[assignment]
     upstream_patterns = _upstream_reference_patterns(root)
 
     old_pkg_dir = root / "src" / TEMPLATE_PACKAGE
@@ -449,7 +487,10 @@ def bootstrap_repo(
                 "version": template_version,
                 "revision": upstream_revision,
                 "synced_at": date.today().isoformat(),
+                "verified": source["verified"],
             }
+            if source.get("source_revision"):
+                fresh_status["boilerplate"]["source_revision"] = source["source_revision"]
         stage("project-status.json", json.dumps(fresh_status, indent=2, ensure_ascii=False) + "\n")
 
     # The sibling registry belongs to the boilerplate: start the new project with an empty one.
@@ -550,6 +591,7 @@ def bootstrap_repo(
         "dry_run": dry_run,
         "boilerplate_version": template_version,
         "boilerplate_revision": upstream_revision,
+        "boilerplate_verified": source["verified"],
         "touched_count": len(touched_files),
         "touched_files": touched_files,
     }
@@ -587,6 +629,11 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, BootstrapError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
+    if result.get("boilerplate_version") and not result.get("boilerplate_verified") and not args.dry_run:
+        result["lineage_next_step"] = (
+            "The boilerplate commit this copy came from is not proven yet (a 'Use this template' copy or no Git). "
+            "After the first commit, run `python tools/boilerplate_upgrade.py verify --write`."
+        )
     result["github_setup"] = [
         "Protect the default branch: pull request + required CI checks.",
         "Add the repository secret RELEASE_TOKEN (owner's fine-grained token: Contents, Pull requests, Workflows read/write).",

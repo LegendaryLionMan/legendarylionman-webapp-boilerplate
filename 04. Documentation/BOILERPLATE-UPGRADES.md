@@ -20,7 +20,8 @@ All commands run as `python tools/boilerplate_upgrade.py <command>` (the stopwat
     "repo": "LegendaryLionMan/legendarylionman-webapp-boilerplate",
     "version": "1.1.0",
     "revision": "0123456789abcdef0123456789abcdef01234567",
-    "synced_at": "2026-12-12"
+    "synced_at": "2026-12-12",
+    "verified": true
   }
 }
 ```
@@ -31,6 +32,11 @@ All commands run as `python tools/boilerplate_upgrade.py <command>` (the stopwat
 | `version` | SemVer of the boilerplate release last synced (`1.1.0`; a leading `v` is tolerated) |
 | `revision` | Full commit SHA of that boilerplate state |
 | `synced_at` | ISO date of bootstrap, adoption or the last upgrade |
+| `verified` | `true` when `revision` is proven to be the upstream commit the project's managed files came from; `false` when it is not (the revision is then empty); absent in blocks written before 1.1.x (trusted as before) |
+| `source_revision` | Optional: the `HEAD` of the checkout bootstrap ran in, kept for the record even when it is not an upstream commit |
+| `pending` | Optional: `{version, revision, paths}` left by `upgrade --apply --managed-only` — the merge files of that release still owed. `version`/`revision` do not move until a full apply clears it |
+
+**How bootstrap proves the revision.** It records `verified: true` only when the checkout's `HEAD` is the upstream tag's commit, or the checkout is a clone of the boilerplate (`origin` is the upstream) and `HEAD` is on one of its remote branches. A *Use this template* copy starts with a new first commit, and a downloaded archive has no Git at all: bootstrap then records `verified: false` with an empty `revision`, and never puts the tag's commit in its place. After the first commit, run `verify --write` (section 5): it compares the managed files with every upstream commit from the recorded version's tag to the next release, picks the oldest one that matches, and records it. If none matches — the project already changed a managed file — it shows the closest commit and the differing files; record the baseline you know with `adopt --version X.Y.Z --revision <sha>`. `upgrade --apply` refuses an unverified baseline, because a wrong base turns upstream changes into silent overwrites.
 
 `tools/bootstrap.py` writes this block. The reader also accepts a **list** of such blocks (a project built from several boilerplates, e.g. web app + StopWatch) and Portuguese keys (`repositorio`, `versao`, `revisao`); `adopt` rewrites the entry for this boilerplate in the standard form and keeps the others.
 
@@ -62,6 +68,8 @@ Patterns use POSIX paths: exact paths, `prefix/**`, and globs.
    - binary changed on both sides → kept and reported as a conflict;
    - line endings follow the working copy, so a CRLF checkout (`core.autocrlf=true`) does not turn every line into a conflict.
 4. The work happens on `chore/boilerplate-upgrade-vX.Y.Z` (clean tree required). Without conflicts the lineage block is updated; with conflicts resolve them, then record the version with `adopt --version X.Y.Z`.
+5. **`--managed-only`** applies the `managed` files and writes the release's `merge` files to `pending`; `version` reports `partial` until a later `upgrade --apply` (without the flag) brings them in, clears `pending` and moves `version`/`revision`. Running the full apply again afterwards is a no-op.
+6. **Recovering an overstated lineage.** Before 1.1.x, `--managed-only` moved `version` to the target even though merge files were skipped, so a later plan never showed them again. If that happened, re-plan from the release you really merged everything from: `upgrade --plan --from X.Y.Z`, then `upgrade --apply --from X.Y.Z`. Files already applied come out `unchanged`. Adding `--managed-only` to the `--from` apply records `X.Y.Z` as the baseline with the merge files as `pending`, and a later plain `upgrade --apply` brings them in.
 
 ---
 
@@ -82,12 +90,13 @@ Every release section (`## [vX.Y.Z] - YYYY-MM-DD`) in `CHANGELOG.md` carries:
 
 | Command | Behavior |
 | :--- | :--- |
-| `version [--offline] [--json]` | Recorded lineage vs latest release (`gh release view`, fallback `git ls-remote --tags`): `up-to-date`, `update-available`, `ahead`, `untracked`, `offline`, `remote-unavailable`. |
-| `adopt --version X.Y.Z [--revision SHA]` | Record a baseline in a project that predates lineage tracking; resolves the tag's commit when `--revision` is omitted. |
-| `upgrade --check [--to X.Y.Z]` | CHANGELOG entries and upgrade notes since the recorded version. |
-| `upgrade --plan [--to X.Y.Z]` | Changed files by tier, with the local (renamed) path of each. |
-| `upgrade --apply [--to X.Y.Z] [--branch NAME] [--managed-only]` | Merge on a new branch as described in section 3; exit code `1` when conflicts remain. |
-| `fleet [--markdown\|--json] [--discover] [--fail-on-drift]` | Every sibling of `tools/siblings.json`: app release, lineage, status vs latest, last CI on the default branch, open PRs, branch protection, Pages. `--discover` lists public repos of the owner that record this boilerplate but are not registered. |
+| `version [--offline] [--json]` | Recorded lineage vs latest release (`gh release view`, fallback `git ls-remote --tags`): `up-to-date`, `update-available`, `ahead`, `untracked`, `unverified` (baseline not proven), `partial` (merge files pending), `offline`, `remote-unavailable`. |
+| `adopt --version X.Y.Z [--revision SHA]` | Record a baseline you vouch for (`verified: true`); resolves the tag's commit when `--revision` is omitted. |
+| `verify [--revision SHA] [--write] [--json]` | Find the oldest upstream commit, from the recorded version's tag to the next release, whose managed files equal the project's (renamed); `--write` records it as the verified baseline. Exit code `1` when nothing matches. |
+| `upgrade --check [--to X.Y.Z] [--from X.Y.Z]` | CHANGELOG entries and upgrade notes since the recorded version, plus any `unverified`/`partial` hint. |
+| `upgrade --plan [--to X.Y.Z] [--from X.Y.Z]` | Changed files by tier, with the local (renamed) path of each. `--from` plans from an older release (recovery). |
+| `upgrade --apply [--to X.Y.Z] [--from X.Y.Z] [--branch NAME] [--managed-only]` | Merge on a new branch as described in section 3; exit code `1` when conflicts remain. Refuses an unverified baseline unless `--from` names one. |
+| `fleet [--markdown\|--json] [--discover] [--fail-on-drift]` | Every sibling of `tools/siblings.json`: app release, lineage, status vs latest, CI health, open PRs, branch protection, Pages. `--discover` lists public repos of the owner that record this boilerplate but are not registered. |
 | `registry --check\|--write` | Render the README showcase and `04. Documentation/PROJECTS.md` from `tools/siblings.json`. |
 | `related --repo OWNER/NAME --dir PATH --check\|--write` | Render the closing `Related repos` section of that sibling's `README.md` (boilerplate plus the other siblings) between `<!-- related-repos:start -->` and `<!-- related-repos:end -->`; line endings of the working copy are kept. |
 
@@ -96,7 +105,13 @@ Every release section (`## [vX.Y.Z] - YYYY-MM-DD`) in `CHANGELOG.md` carries:
 ## 6. Project Registry & Fleet Check
 
 - `tools/siblings.json` is the single source of the registry (privacy rule: public repositories only, private ones only with the owner's opt-in). Relations are `derived` (bootstrap lineage) and `adopted` (pre-boilerplate or structure-only reference).
-- `.github/workflows/fleet-check.yml` runs `fleet --markdown --fail-on-drift` every Monday and on demand, in this repository only, and writes the table to the run summary. A red run means a **derived** sibling lags behind the latest release or records no lineage, or a sibling's `Related repos` section is `missing` or `stale`.
+- Each sibling names its own CI workflow in `ci_workflow` (default `CI`). `fleet` reads the CI health of the default branch from **that workflow on that commit only** — Pages, CodeQL or dependency-graph runs never count:
+  - `verified`: it succeeded on the head commit, or — when release on merge made the head with `GITHUB_TOKEN`, which starts no workflow — on the head commit of the pull request the head merged;
+  - `failed`: it failed or was cancelled there;
+  - `pending`: queued or running;
+  - `unknown`: it never ran on either commit, or GitHub could not be read.
+- A sibling whose repository or `project-status.json` cannot be read is `unavailable`, never clean.
+- `.github/workflows/fleet-check.yml` runs `fleet --markdown --fail-on-drift` every Monday and on demand, in this repository only, and writes the table to the run summary. A red run means a **derived** sibling lags behind the latest release, records no lineage, has an `unverified` baseline or `partial` upgrade; any sibling is `unavailable` or has CI `failed`/`unknown`; or a sibling's `Related repos` section is `missing` or `stale`.
 - Every registered sibling ends its README with a `Related repos` section (`related --repo OWNER/NAME --dir <checkout> --write`) so that each project points back to the boilerplate and to the other siblings. The block is generated, never hand-edited.
 
 ---

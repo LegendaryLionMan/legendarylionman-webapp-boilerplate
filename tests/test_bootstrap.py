@@ -149,6 +149,8 @@ def test_bootstrap_records_lineage_and_drops_the_sibling_showcase(tmp_path: Path
         "version": template_version,
         "revision": revision,
         "synced_at": status["boilerplate"]["synced_at"],
+        "verified": True,
+        "source_revision": revision,
     }
     assert status["github"]["repository"] == "TestOrg/aura-studio"
 
@@ -219,6 +221,69 @@ def test_generated_project_identity_is_consistent():
     assert "Create a New App from This Template" not in readme
     with pytest.raises(bootstrap.BootstrapError, match="already initialized"):
         bootstrap.bootstrap_repo(root=REPO_ROOT, name="Again", slug="again-app", description="d", dry_run=True)
+
+
+def _git_repo(path: Path, origin: str | None) -> str:
+    import subprocess
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+            cwd=path, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+
+    path.mkdir(parents=True)
+    git("init", "-q")
+    (path / "a.txt").write_text("a\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "a")
+    head = git("rev-parse", "HEAD")
+    if origin:
+        git("remote", "add", "origin", origin)
+        git("update-ref", "refs/remotes/origin/main", head)  # as after `git clone`
+    return head
+
+
+def test_bootstrap_source_is_verified_only_for_a_clone_of_the_boilerplate(tmp_path: Path):
+    no_git = tmp_path / "plain"
+    no_git.mkdir()
+    assert bootstrap.resolve_source(no_git, "1.1.0", resolve_revision=False) == {
+        "revision": None, "verified": False, "source_revision": None,
+    }
+
+    clone = tmp_path / "clone"
+    head = _git_repo(clone, f"https://github.com/{UPSTREAM_REPO}.git")
+    assert bootstrap.resolve_source(clone, "1.1.0", resolve_revision=False) == {
+        "revision": head, "verified": True, "source_revision": head,
+    }
+
+    # "Use this template" / a fork: HEAD is the new repository's own commit, never a stand-in.
+    copy = tmp_path / "copy"
+    copy_head = _git_repo(copy, "git@github.com:SomeOrg/my-app.git")
+    assert bootstrap.resolve_source(copy, "1.1.0", resolve_revision=False) == {
+        "revision": None, "verified": False, "source_revision": copy_head,
+    }
+
+    # A clone with a local commit that is not on any upstream branch.
+    import subprocess
+    (clone / "b.txt").write_text("b\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=clone, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+         "commit", "-q", "-m", "local"], cwd=clone, check=True,
+    )
+    local = bootstrap.resolve_source(clone, "1.1.0", resolve_revision=False)
+    assert local["verified"] is False and local["revision"] is None and local["source_revision"] != head
+
+
+@TEMPLATE_ONLY
+def test_bootstrap_of_an_unproven_copy_records_an_unverified_lineage(tmp_path: Path):
+    sandbox = _copy_repo_for_bootstrap(tmp_path / "repo")  # no .git: like a downloaded archive
+    result = bootstrap.bootstrap_repo(root=sandbox, name="Aura Studio", slug="aura-studio", description="d", resolve_revision=False)
+    assert result["boilerplate_verified"] is False and result["boilerplate_revision"] is None
+    lineage = json.loads((sandbox / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
+    assert lineage["verified"] is False and lineage["revision"] is None
+    assert lineage["version"] == bootstrap._template_version(REPO_ROOT)
 
 
 def test_template_only_blocks_are_removed_with_or_without_a_final_newline():

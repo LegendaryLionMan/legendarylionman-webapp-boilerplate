@@ -28,7 +28,10 @@ IS_TEMPLATE = STATE.get("kind") == "template"
 
 def test_read_lineage_accepts_standard_list_and_portuguese_shapes():
     standard = {"boilerplate": {"repo": UPSTREAM, "version": "v1.0.1", "revision": "a" * 40, "synced_at": "2026-12-12"}}
-    assert bu.read_lineage(standard) == {"repo": UPSTREAM, "version": "1.0.1", "revision": "a" * 40, "synced_at": "2026-12-12"}
+    assert bu.read_lineage(standard) == {
+        "repo": UPSTREAM, "version": "1.0.1", "revision": "a" * 40, "synced_at": "2026-12-12",
+        "verified": None, "source_revision": None, "pending": None,
+    }
 
     portuguese_list = {
         "boilerplate": [
@@ -119,17 +122,87 @@ def test_checkout_reports_its_version_offline():
         assert info["current_version"] == lineage["version"]
 
 
-def test_fleet_drift_ignores_adopted_and_up_to_date_siblings():
+def test_fleet_drift_ignores_only_healthy_siblings():
     report = {
         "latest_boilerplate_version": "1.1.0",
         "repos": [
-            {"name": "a", "repo": "o/a", "relation": "derived", "status": "update-available"},
-            {"name": "b", "repo": "o/b", "relation": "derived", "status": "up-to-date"},
-            {"name": "c", "repo": "o/c", "relation": "adopted", "status": "adopted"},
-            {"name": "d", "repo": "o/d", "relation": "derived", "status": "untracked"},
+            {"name": "a", "repo": "o/a", "relation": "derived", "status": "update-available", "ci": "verified"},
+            {"name": "b", "repo": "o/b", "relation": "derived", "status": "up-to-date", "ci": "verified"},
+            {"name": "c", "repo": "o/c", "relation": "adopted", "status": "adopted", "ci": "verified"},
+            {"name": "d", "repo": "o/d", "relation": "derived", "status": "untracked", "ci": "pending"},
+            {"name": "e", "repo": "o/e", "relation": "adopted", "status": "unavailable", "ci": "unknown"},
+            {"name": "f", "repo": "o/f", "relation": "derived", "status": "unverified", "ci": "verified"},
+            {"name": "g", "repo": "o/g", "relation": "derived", "status": "partial", "ci": "failed"},
         ],
     }
-    assert bu.fleet_drift(report) == ["a (update-available)", "d (untracked)"]
+    assert bu.fleet_drift(report) == [
+        "a (update-available)", "d (untracked)", "e (unavailable)", "f (unverified)", "g (partial)",
+        "e (ci unknown)", "g (ci failed)",
+    ]
+
+
+def test_ci_health_matches_the_workflow_and_the_commit():
+    head, pr_head = "h" * 40, "p" * 40
+    runs = [
+        {"workflowName": "Pages", "headSha": head, "event": "workflow_dispatch", "status": "completed", "conclusion": "success"},
+        {"workflowName": "CI", "headSha": "o" * 40, "event": "push", "status": "completed", "conclusion": "success"},
+    ]
+    # Another workflow on the head, or CI on an unrelated commit, never counts.
+    assert bu.ci_health(runs, "CI", [head]) == "unknown"
+    # Release on merge: the head has no CI run, its merged pull request's head commit does.
+    pr_run = {"workflowName": "CI", "headSha": pr_head, "event": "pull_request", "status": "completed", "conclusion": "success"}
+    assert bu.ci_health([*runs, pr_run], "CI", [head, pr_head]) == "verified"
+    assert bu.ci_health([{**pr_run, "conclusion": "failure"}], "CI", [head, pr_head]) == "failed"
+    assert bu.ci_health([{**pr_run, "status": "in_progress", "conclusion": None}], "CI", [head, pr_head]) == "pending"
+    # The head's own run wins over the pull request's.
+    head_run = {**pr_run, "headSha": head, "event": "push", "conclusion": "failure"}
+    assert bu.ci_health([head_run, pr_run], "CI", [head, pr_head]) == "failed"
+    assert bu.ci_health(runs, "CI", []) == "unknown"
+
+
+def test_fleet_reports_an_unreadable_sibling_as_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "siblings.json").write_text(json.dumps({
+        "schema_version": 1, "boilerplate_repo": UPSTREAM,
+        "siblings": [{"repo": "o/gone", "title": "Gone", "relation": "adopted", "branch": "main", "summary": "x"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(bu, "resolve_latest_release", lambda *a, **k: {"version": "1.1.0", "source": "test"})
+    monkeypatch.setattr(bu, "_gh_status_json", lambda repo, branch: None)
+    monkeypatch.setattr(bu, "_gh_ok", lambda endpoint: False)
+    monkeypatch.setattr(bu, "_gh_quiet", lambda args, default: default)
+    monkeypatch.setattr(bu, "_gh_text", lambda *a: None)
+    report = bu.collect_fleet_status(tmp_path)
+    row = report["repos"][0]
+    assert row["status"] == "unavailable" and row["ci"] == "unknown"
+    assert bu.fleet_drift(report) == ["gone (unavailable)", "gone (ci unknown)"]
+
+
+def test_fleet_reads_ci_runs_for_the_commits_it_judges(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "siblings.json").write_text(json.dumps({
+        "schema_version": 1, "boilerplate_repo": UPSTREAM,
+        "siblings": [{"repo": "o/app", "title": "App", "relation": "adopted", "branch": "main", "summary": "x"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(bu, "resolve_latest_release", lambda *a, **k: {"version": "1.1.0", "source": "test"})
+    monkeypatch.setattr(bu, "_gh_status_json", lambda repo, branch: None)
+    monkeypatch.setattr(bu, "_gh_ok", lambda endpoint: True)
+    monkeypatch.setattr(bu, "_gh_text", lambda *a: None)
+    heads = iter([["head1", "prhead1"], ["head2"]])  # the branch moves between two reads
+    calls: list[str] = []
+    monkeypatch.setattr(bu, "_ci_commits", lambda repo, branch: calls.append(repo) or next(heads))
+    asked: list[str] = []
+
+    def runs(args, default):
+        if "--commit" not in args:
+            return default
+        sha = args[args.index("--commit") + 1]
+        asked.append(sha)
+        return [{"workflowName": "CI", "conclusion": "success", "status": "completed", "headSha": sha, "event": "push"}]
+
+    monkeypatch.setattr(bu, "_gh_quiet", runs)
+    row = bu.collect_fleet_status(tmp_path)["repos"][0]
+    assert calls == ["o/app"] and asked == ["head1", "prhead1"]
+    assert row["ci"] == "verified"
 
 
 # --------------------------------------------------------------------------- related repos
@@ -372,7 +445,9 @@ def test_adopt_records_a_baseline_from_the_upstream_tag(repos):
     lineage = bu.adopt_boilerplate(derived, "v1.1.0", remote_url=repos["url"])
     assert lineage["version"] == "1.1.0" and lineage["revision"] == repos["v2"]
     stored = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
-    assert stored["boilerplate"][0] == {"repo": UPSTREAM, "version": "1.1.0", "revision": repos["v2"], "synced_at": lineage["synced_at"]}
+    assert stored["boilerplate"][0] == {
+        "repo": UPSTREAM, "version": "1.1.0", "revision": repos["v2"], "synced_at": lineage["synced_at"], "verified": True,
+    }
 
 
 def test_upgrade_apply_keeps_crlf_working_copies_conflict_free(repos):
@@ -391,3 +466,143 @@ def test_upgrade_apply_keeps_crlf_working_copies_conflict_free(repos):
     assert b'line[1:2] == ":"' in merged and b"# app tweak" in merged
     assert merged.count(b"\r\n") == merged.count(b"\n")
 
+
+
+# --------------------------------------------------------------------------- pending merges & verified baselines
+
+
+def _release_with_merge_file(repos) -> str:
+    """Upstream v1.2.0: a merge-owned file is added and a managed tool changes."""
+    upstream = repos["upstream"]
+    manifest = {**MANIFEST, "merge": ["custom.txt"]}
+    _write(upstream, {
+        "tools/boilerplate-manifest.json": json.dumps(manifest, indent=2),
+        "custom.txt": "upstream custom settings\n",
+        "tools/new_tool.py": "from webapp_starter import mmx\nPREFIX = 'WEBAPP_STARTER'\nVERSION = 2\n",
+        "CHANGELOG.md": "# Changelog\n\n## [v1.2.0] - 2026-12-13\n\n### Added\n- custom.txt.\n\n"
+                        "## [v1.1.0] - 2026-12-12\n\n### Fixed\n- Drive letters.\n",
+    })
+    return _commit(upstream, "v1.2.0", tag="v1.2.0")
+
+
+def test_managed_only_keeps_merge_work_pending_until_a_full_apply(repos):
+    derived, url = repos["derived"], repos["url"]
+    v3 = _release_with_merge_file(repos)
+
+    partial = bu.upgrade_apply(derived, remote_url=url, managed_only=True)
+    assert partial["pending_merge"] == ["custom.txt"]
+    assert not (derived / "custom.txt").exists()
+    status = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    assert status["boilerplate"]["version"] == "1.0.0"  # not advanced: merge work is owed
+    assert status["boilerplate"]["pending"] == {"version": "1.2.0", "revision": v3, "paths": ["custom.txt"]}
+    assert bu.get_version_info(derived, remote_url=url)["status"] == "partial"
+    _commit(derived, "managed files of v1.2.0")
+
+    plan = bu.upgrade_plan(derived, remote_url=url)
+    assert [item["local_path"] for item in plan["changes"]["merge"]] == ["custom.txt"]
+
+    full = bu.upgrade_apply(derived, remote_url=url)
+    assert "custom.txt" in full["applied"] and full["pending_merge"] == []
+    assert (derived / "custom.txt").read_text(encoding="utf-8") == "upstream custom settings\n"
+    status = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    assert status["boilerplate"]["version"] == "1.2.0" and status["boilerplate"]["revision"] == v3
+    assert "pending" not in status["boilerplate"] and status["boilerplate"]["verified"] is True
+    _commit(derived, "v1.2.0 merge files")
+
+    empty = bu.upgrade_plan(derived, remote_url=url)
+    assert all(items == [] for items in empty["changes"].values())
+    again = bu.upgrade_apply(derived, remote_url=url)  # idempotent
+    assert again["applied"] == [] and again["conflict"] == []
+
+
+def test_overstated_lineage_is_recovered_with_from(repos):
+    """A lineage advanced by an old --managed-only run: --from re-plans the skipped merge files."""
+    derived, url = repos["derived"], repos["url"]
+    v3 = _release_with_merge_file(repos)
+    state = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    state["boilerplate"].update({"version": "1.2.0", "revision": v3})
+    (derived / "project-status.json").write_text(json.dumps(state, indent=2), encoding="utf-8", newline="\n")
+    _commit(derived, "lineage claimed v1.2.0")
+
+    assert bu.upgrade_plan(derived, remote_url=url)["changes"]["merge"] == []  # the omission is invisible
+    recovered = bu.upgrade_plan(derived, remote_url=url, from_version="1.0.0")
+    assert [item["local_path"] for item in recovered["changes"]["merge"]] == ["custom.txt"]
+    result = bu.upgrade_apply(derived, remote_url=url, from_version="1.0.0")
+    assert "custom.txt" in result["applied"]
+
+
+def test_managed_only_recovery_with_from_leaves_reachable_pending_work(repos):
+    """--from + --managed-only resets the overstated claim, so the later plain apply finishes it."""
+    derived, url, v1 = repos["derived"], repos["url"], repos["v1"]
+    v3 = _release_with_merge_file(repos)
+    state = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    state["boilerplate"].update({"version": "1.2.0", "revision": v3})
+    (derived / "project-status.json").write_text(json.dumps(state, indent=2), encoding="utf-8", newline="\n")
+    _commit(derived, "lineage claimed v1.2.0")
+
+    partial = bu.upgrade_apply(derived, remote_url=url, from_version="1.0.0", managed_only=True)
+    assert partial["pending_merge"] == ["custom.txt"]
+    lineage = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
+    assert (lineage["version"], lineage["revision"]) == ("1.0.0", v1)
+    assert lineage["pending"]["version"] == "1.2.0"
+    _commit(derived, "managed files of v1.2.0")
+
+    full = bu.upgrade_apply(derived, remote_url=url)  # no --from needed any more
+    assert "custom.txt" in full["applied"] and full["pending_merge"] == []
+    lineage = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
+    assert lineage["version"] == "1.2.0" and "pending" not in lineage
+
+
+def _pristine_derived(repos, *, verified) -> Path:
+    """Make the derived project's managed files exactly the upstream v1.0.0 ones, lineage unproven."""
+    derived = repos["derived"]
+    pairs = bu.identity_replacements({"name": "Aura Studio", "slug": "aura-studio", "package": "aura_studio", "repo": "TestOrg/aura-studio"})
+    _write(derived, {"src/aura_studio/mmx.py": bu.rename_text(MMX_V1, pairs)})
+    state = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    state["boilerplate"] = {"repo": UPSTREAM, "version": "1.0.0", "revision": None, "synced_at": "2026-12-01", "verified": verified}
+    state.pop("template_revision", None)
+    (derived / "project-status.json").write_text(json.dumps(state, indent=2), encoding="utf-8", newline="\n")
+    _commit(derived, "template copy")
+    return derived
+
+
+def test_unverified_baseline_blocks_apply_until_verify(repos):
+    derived = _pristine_derived(repos, verified=False)
+    url = repos["url"]
+    assert bu.get_version_info(derived, remote_url=url)["status"] == "unverified"
+    with pytest.raises(ValueError, match="not verified"):
+        bu.upgrade_apply(derived, remote_url=url)
+
+    found = bu.verify_baseline(derived, remote_url=url, write=True)
+    assert found["matched_revision"] == repos["v1"] and found["written"] is True
+    status = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    assert status["boilerplate"]["revision"] == repos["v1"] and status["boilerplate"]["verified"] is True
+    _commit(derived, "verified baseline")
+    assert bu.upgrade_apply(derived, remote_url=url)["conflict"] == []
+
+
+def test_verify_finds_a_post_tag_commit_and_prefers_the_oldest_match(repos):
+    upstream, url = repos["upstream"], repos["url"]
+    # Two upstream commits between v1.0.0 and v1.1.0 in a fresh upstream history: the first
+    # changes only a project-owned file (managed files identical: ambiguous with the tag),
+    # the second changes a managed tool.
+    _git(upstream, "checkout", "-q", "-b", "post-tag", "v1.0.0")
+    _write(upstream, {"README.md": "# WebApp Starter\n\nPost-tag README.\n"})
+    _commit(upstream, "docs after the tag")
+    _write(upstream, {"tools/post_tag.py": "X = 1\n"})
+    post = _commit(upstream, "managed tool after the tag")
+    _git(upstream, "branch", "-f", "main", "post-tag")
+    _git(upstream, "tag", "-d", "v1.1.0")
+    derived = _pristine_derived(repos, verified=False)
+
+    assert bu.verify_baseline(derived, remote_url=url)["matched_revision"] == repos["v1"]  # oldest equivalent commit
+    _write(derived, {"tools/post_tag.py": "X = 1\n"})
+    _commit(derived, "copied after the tag")
+    found = bu.verify_baseline(derived, remote_url=url)
+    assert found["matched_revision"] == post and found["written"] is False
+
+    _write(derived, {"tools/post_tag.py": "X = 2  # local edit\n"})
+    _commit(derived, "diverged")
+    missing = bu.verify_baseline(derived, remote_url=url)
+    assert missing["matched_revision"] is None
+    assert missing["closest"]["differing"] == ["tools/post_tag.py"]

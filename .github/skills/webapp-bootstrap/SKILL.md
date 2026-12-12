@@ -24,6 +24,7 @@ python tools/bootstrap.py --name "My Studio" --slug my-studio --description "Cro
 ```
 
 - **Runs once, on a fresh copy**: bootstrap refuses an already-initialized checkout, an existing `src/<package>/`, invalid slugs (single-hyphen lowercase words; no Python keyword or standard-library module), a non-`MAJOR.MINOR.PATCH` `--version`, and names with line breaks, `<`, `>` or `*/`. It refuses before writing, exits with code 2, and leaves the copy untouched. Quotes and Unicode in name and description are escaped per file type. A failed write rolls back every file.
+- **Boilerplate lineage**: bootstrap records the boilerplate version in `project-status.json`. The `revision` is marked `verified` only when the checkout is the release tag's commit or a clone of the boilerplate on an upstream commit. A *Use this template* copy or an archive gets `verified: false`: after the first commit, run `python tools/boilerplate_upgrade.py verify --write` so later upgrades merge from the right base.
 - **Non-AI web apps**: Add `--without-mmx` to set `data-mmx-enabled="false"` in `site/index.html` and keep MiniMax AI panels hidden while leaving `mmx.py` cleanly dormant.
 - **Re-install editable package** under your new package name after bootstrapping:
   ```powershell
