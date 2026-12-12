@@ -11,6 +11,8 @@ boilerplate, and the new package folder must not exist). The whole transformatio
 built in memory and every generated JSON, TOML and Python file is parsed before the first
 byte is written. Writes are atomic per file; if one fails, every file written so far is
 restored and the new package folder is removed, so a failed run leaves the checkout as it was.
+``--render-banner`` runs only after that, on the initialized project: if the renderer fails,
+the project stays initialized and the result's ``banner_error`` says how to rerun it.
 """
 from __future__ import annotations
 
@@ -38,7 +40,8 @@ TEMPLATE_SLUG = "webapp-starter"
 # name (hyphens -> underscores) is a plain identifier.
 SLUG_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 SEMVER_RE = re.compile(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
-GITHUB_USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+# GitHub logins: 1-39 letters, digits and single inner hyphens.
+GITHUB_USER_RE = re.compile(r"^(?=.{1,39}$)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "dist", "node_modules", "qa_screenshots", ".tmp"}
 TEXT_EXTENSIONS = {
@@ -204,16 +207,18 @@ def _preflight(root: Path, pkg: str) -> None:
 
 
 def _check_parses(rel: str, data: bytes) -> None:
-    text = data.decode("utf-8")
     suffix = Path(rel).suffix.lower()
+    if suffix not in {".json", ".webmanifest", ".toml", ".py"}:
+        return  # other files (images, data moved with the package) are carried over as they are
     try:
+        text = data.decode("utf-8")
         if suffix in {".json", ".webmanifest"}:
             json.loads(text)
         elif suffix == ".toml":
             tomllib.loads(text)
         elif suffix == ".py":
             ast.parse(text, filename=rel)
-    except (ValueError, SyntaxError) as exc:
+    except (ValueError, SyntaxError) as exc:  # UnicodeDecodeError is a ValueError
         raise BootstrapError(f"Generated {rel} would not parse ({exc}); nothing was written.") from exc
 
 
@@ -484,10 +489,16 @@ def bootstrap_repo(
     if not dry_run:
         _commit(root, writes, new_pkg_dir, old_pkg_dir)
 
+    banner_error = None
     if render_banner and not dry_run:
-        subprocess.run([sys.executable, str(root / "tools" / "render_branding.py")], check=True)
+        # Runs after the project is written: a failure here does not undo the bootstrap.
+        try:
+            subprocess.run([sys.executable, str(root / "tools" / "render_branding.py")], check=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            banner_error = f"{exc}. The project is initialized; rerun: python tools/render_branding.py"
 
     return {
+        "banner_error": banner_error,
         "name": name,
         "slug": clean_slug,
         "package": pkg,
@@ -540,6 +551,9 @@ def main(argv: list[str] | None = None) -> int:
         "Steps: 05. Go-Live/RELEASE.md section 0. Enter the token on GitHub yourself, never in a chat.",
     ]
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    if result.get("banner_error"):
+        print(f"WARNING: banner not rendered: {result['banner_error']}", file=sys.stderr)
+        return 1
     return 0
 
 
