@@ -43,6 +43,16 @@ python tools/bootstrap.py --name "Budget Tracker" --slug budget-tracker --descri
 ```
 This sets `data-mmx-enabled="false"` in `site/index.html` so the optional MiniMax panels stay hidden while `mmx.py` remains cleanly dormant if you ever opt in later.
 
+### What Bootstrap Checks First
+`tools/bootstrap.py` runs once, on a fresh copy of the boilerplate. It stops with exit code 2, before writing anything, when:
+- the copy is already initialized;
+- `src/<package>/` already exists;
+- the slug is not a valid package name (lowercase words joined by single hyphens; not a Python keyword or standard-library module);
+- `--version` is not `MAJOR.MINOR.PATCH`;
+- the name contains a line break, `<`, `>` or `*/`.
+
+Quotes and accented letters in the name or description are fine. Every generated JSON, TOML and Python file is parsed before the first write. If a write fails partway through, every file is restored.
+
 ### Connecting Release on Merge (Once per Repository)
 Every pull request merged into the default branch is released automatically by `.github/workflows/auto-release.yml`. On GitHub, once per repository:
 1. Protect the default branch (pull request + required CI checks).
@@ -58,6 +68,7 @@ Full steps, including the phone-browser route and what happens when the token ex
 # Inspect or update active 00-05 lifecycle stage & focus
 python -m webapp_starter.cli status
 python -m webapp_starter.cli status --stage 02 --focus "Build primary workspace view"
+# A malformed or schema-invalid project-status.json is reported (exit 1) and never overwritten
 
 # Verify Python, paths, site/, and optional MiniMax mmx 1.0.31+
 python -m webapp_starter.cli doctor
@@ -106,7 +117,7 @@ This repository works cleanly with **Antigravity / Gemini**, **Claude Code**, **
   python tools/install_harness_rules.py
   python tools/install_harness_rules.py --check
   ```
-  Pass `--uninstall` at any time to cleanly remove the delimited standards block without touching your other notes.
+  Pass `--uninstall` at any time to cleanly remove the delimited standards block without touching your other notes. Only the text between the markers ever changes: the rest of each file keeps its exact bytes, and a file with broken or duplicated markers is reported as `error` and left alone.
 
 ---
 

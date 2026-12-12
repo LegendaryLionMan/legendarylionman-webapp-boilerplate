@@ -1,4 +1,8 @@
-"""tools/security_audit.py — Portable secret, private-key & hardcoded user-path scanner."""
+"""tools/security_audit.py — Portable secret, private-key & hardcoded user-path scanner.
+
+Findings name the rule, the relative file and the line only: the matched text (a secret or
+a personal path) is never stored or printed, so CI logs and chat transcripts stay clean.
+"""
 from __future__ import annotations
 
 import argparse
@@ -102,25 +106,15 @@ def scan_repo(root: Path = REPO_ROOT) -> list[dict[str, object]]:
 
         for lineno, line in enumerate(text.splitlines(), start=1):
             for rule, pat in SECRET_PATTERNS:
-                match = pat.search(line)
-                if match:
-                    findings.append({
-                        "file": rel.as_posix(),
-                        "line": lineno,
-                        "rule": rule,
-                        "snippet": match.group(0)[:36],
-                    })
+                if pat.search(line):
+                    findings.append({"file": rel.as_posix(), "line": lineno, "rule": rule})
             for rule, pat in USER_PATH_PATTERNS:
                 for match in pat.finditer(line):
                     user_seg = match.group(1).strip().strip(".,;:")
                     if user_seg.lower() in ALLOWED_PLACEHOLDER_USERS or user_seg.startswith("<"):
                         continue
-                    findings.append({
-                        "file": rel.as_posix(),
-                        "line": lineno,
-                        "rule": rule,
-                        "snippet": match.group(0)[:40],
-                    })
+                    findings.append({"file": rel.as_posix(), "line": lineno, "rule": rule})
+                    break  # one finding per rule and line is enough to locate it
     return findings
 
 
@@ -133,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     if findings:
         print(f"SECURITY AUDIT FAILED ({len(findings)} finding(s)):")
         for f in findings:
-            print(f"  [{f['rule']}] {f['file']}:{f['line']} -> {f['snippet']}")
+            print(f"  [{f['rule']}] {f['file']}:{f['line']}")
+        print("The matched text is not shown: open each file at that line to review it.")
         return 1
 
     print("SECURITY AUDIT PASSED: 0 secrets, private keys, or hardcoded user paths found.")
