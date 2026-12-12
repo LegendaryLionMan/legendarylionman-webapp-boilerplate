@@ -306,3 +306,10 @@ def test_security_audit_has_no_false_positive_on_placeholders(tmp_path: Path):
     placeholder = "C:" + "\\" + "Users" + "\\" + "<user>" + "\\" + "app"
     (tmp_path / "doc.md").write_text(f"Example: {placeholder} and sk-short\n", encoding="utf-8")
     assert security_audit.scan_repo(tmp_path) == []
+
+
+def test_security_audit_has_a_fixed_label_for_every_rule():
+    rules = {rule for rule, _ in security_audit.CONTENT_PATTERNS} | {rule for rule, _ in security_audit.PATH_PATTERNS}
+    assert rules == set(security_audit.RULE_LABELS)
+    line = security_audit.format_finding({"file": "a.txt", "line": 3, "rule": "private_key_block"})
+    assert line == "  [private_key_block (PEM private key)] a.txt:3"
