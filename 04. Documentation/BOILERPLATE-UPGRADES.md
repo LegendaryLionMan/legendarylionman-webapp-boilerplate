@@ -59,7 +59,8 @@ Patterns use POSIX paths: exact paths, `prefix/**`, and globs.
    - unchanged locally → replaced by the new upstream file;
    - changed on both sides → merged, with conflict markers where edits overlap;
    - deleted locally or modified locally but deleted upstream → kept as the project has it;
-   - binary changed on both sides → kept and reported as a conflict.
+   - binary changed on both sides → kept and reported as a conflict;
+   - line endings follow the working copy, so a CRLF checkout (`core.autocrlf=true`) does not turn every line into a conflict.
 4. The work happens on `chore/boilerplate-upgrade-vX.Y.Z` (clean tree required). Without conflicts the lineage block is updated; with conflicts resolve them, then record the version with `adopt --version X.Y.Z`.
 
 ---

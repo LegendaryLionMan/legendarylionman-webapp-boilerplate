@@ -278,3 +278,21 @@ def test_adopt_records_a_baseline_from_the_upstream_tag(repos):
     assert lineage["version"] == "1.1.0" and lineage["revision"] == repos["v2"]
     stored = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
     assert stored["boilerplate"][0] == {"repo": UPSTREAM, "version": "1.1.0", "revision": repos["v2"], "synced_at": lineage["synced_at"]}
+
+
+def test_upgrade_apply_keeps_crlf_working_copies_conflict_free(repos):
+    derived, url = repos["derived"], repos["url"]
+    mmx_path = derived / "src" / "aura_studio" / "mmx.py"
+    # A Windows checkout with core.autocrlf=true: CRLF on disk, LF in Git, clean status.
+    _git(derived, "config", "core.autocrlf", "true")
+    mmx_path.unlink()
+    _git(derived, "checkout", "--", "src/aura_studio/mmx.py")
+    assert b"\r\n" in mmx_path.read_bytes()
+    assert _git(derived, "status", "--porcelain") == ""
+
+    result = bu.upgrade_apply(derived, remote_url=url)
+    assert result["conflict"] == []
+    merged = mmx_path.read_bytes()
+    assert b'line[1:2] == ":"' in merged and b"# app tweak" in merged
+    assert merged.count(b"\r\n") == merged.count(b"\n")
+

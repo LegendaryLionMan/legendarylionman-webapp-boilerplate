@@ -545,11 +545,19 @@ def _apply_file(root: Path, item: dict[str, str], plan: dict[str, Any], pairs: l
     local_path = root / local_rel
     ours_raw = local_path.read_bytes() if local_path.is_file() else None
 
+    # Match the checkout's line endings (core.autocrlf), so an LF upstream blob never
+    # looks changed on every line against a CRLF working copy.
+    crlf = ours_raw is not None and b"\r\n" in ours_raw
+
     def renamed(raw: bytes | None) -> bytes | None:
         text = _decode(raw)
-        if raw is None or text is None or keep_names:
+        if raw is None or text is None:
             return raw
-        return rename_text(text, pairs).encode("utf-8")
+        if not keep_names:
+            text = rename_text(text, pairs)
+        if crlf:
+            text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+        return text.encode("utf-8")
 
     base, new = renamed(base_raw), renamed(new_raw)
     if new is None:  # removed upstream
