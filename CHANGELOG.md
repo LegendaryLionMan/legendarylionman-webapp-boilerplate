@@ -6,6 +6,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **The help dialog owns the keyboard (B12).** It is now a native `<dialog>` opened with `showModal()`.
+  - Before, `2` and `T` changed the view and theme behind it, and Shift+Tab reached the dock. Now no shortcut reaches the page while it is open, and Tab/Shift+Tab wrap inside it.
+  - Escape closes only the uppermost layer: dialog, then drawer, then toast.
+  - A tap outside the card closes it. Focus returns to the opener, or to the main area when the opener is gone.
+- **The inspector drawer no longer strands focus or blocks the desktop (B13).**
+  - Closed below 1200px, it is `inert`. Before, Tab landed on its off-screen close button.
+  - Open, it takes focus and makes the rest of the page `inert`, with scroll locked. The backdrop stays live, so a tap beside the drawer closes it. Closing returns focus to the trigger.
+  - Resizing across 1200px in either direction resets its class, backdrop, `aria-expanded`, `inert`, scroll lock and focus. Before, a drawer open at 390px left a backdrop covering the 1440px desktop.
+- **Text contrast reaches 4.5:1 in every theme (B14).** Each theme keeps its identity:
+  - Daylight Slate `--sky` `#0284c7` → `#0369a1` (labels, pills, code: 3.91 → 5.4:1 or more);
+  - Daylight Slate `--mint` `#15803d` → `#157636` (status badge: 4.48 → 4.9:1 or more);
+  - Tokyo Night `--text-muted` `#7882a6` → `#8790b4` (hints, labels: 4.11 → 4.9:1 or more).
+  
+  A browser test measures every visible text node against its composited background at 12 widths, in every theme and view, with the drawer and the dialog open.
+- **View tabs follow the ARIA tabs pattern (B15).**
+  - Roving `tabindex`: only the selected tab is in the Tab order.
+  - Arrow keys, Home and End move focus and selection together in both tab lists, skipping views a non-AI app does not have.
+  - The mobile dock's tabs gained ids and `aria-controls`.
+- **MiniMax prompts reach mmx exactly as typed (B16).**
+  - The command preview used to embed the prompt, rewriting `"` to `'` and dropping apostrophes in the music command (`A "blue" café isn't plain` became `A blue café isnt plain`).
+  - It now shows `python -m webapp_starter.cli mmx <modality> --prompt-file prompt.txt`, and **Save prompt.txt** downloads the exact UTF-8 text.
+  - New `cli mmx` reads the file (BOM and one final line break dropped) and passes it as one argument. `--dry-run` prints the arguments without running anything.
+  - On Windows, `mmx.default_run` starts the Node script behind npm's `mmx.cmd` shim directly. `cmd.exe` would otherwise cut arguments at line breaks and rewrite `%`, `"` and `^`, which is also a source of the truncation seen on Windows.
+- The CLI prints UTF-8 on Windows consoles. JSON with a Unicode project name or prompt no longer fails with `UnicodeEncodeError`.
+
+### Upgrade notes for derived projects
+- **UI accessibility (project-owned `site/`, port by hand).** Take these from this release's `site/app.js`, `site/index.html` and `site/styles.css`:
+  - the overlay functions (`setInspectorDrawer`, `reconcileLayout`, `setShortcutsModal`, `trapTab`, `onTabKeydown`);
+  - the `<dialog id="shortcuts-modal">` markup and the `.modal-dialog` / `body.has-drawer-open` CSS;
+  - `tabindex="-1"` + `aria-controls` on unselected tabs;
+  - the three colour tokens.
+  
+  Then run `pytest -m browser`: the width sweep reports any remaining contrast or target problem in your own views.
+- `src/<package>/mmx.py` is managed: `default_run` now bypasses npm's `mmx.cmd` on Windows. No action is needed unless you set `<PACKAGE>_MMX_CMD` to a custom `.cmd` wrapper; those are left as they are.
+
 ## [v1.1.4] - 2026-12-12
 
 ### Fixed

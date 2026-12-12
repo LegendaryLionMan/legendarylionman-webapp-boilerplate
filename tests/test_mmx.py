@@ -1,6 +1,9 @@
 """Unit tests for optional MiniMax mmx 1.0.31+ multimodal client."""
 from __future__ import annotations
 
+import json
+import os
+import shutil
 from pathlib import Path
 import pytest
 
@@ -181,3 +184,70 @@ def test_successful_call_ignores_files_older_than_the_call(tmp_path: Path):
     res = mmx.image_generate(prompt="x", output_dir=tmp_path, runner=_writes_new)
     assert res.ok
     assert Path(res.output_path).name == "asset-new.jpg"
+
+
+# --------------------------------------------------------------------------- B16: prompts reach mmx unchanged
+
+TRICKY_PROMPT = 'A "blue" café isn\'t plain\nsecond line: 100% ^caret & <angle> | pipe — ünïcødé ✓ $HOME `tick`'
+
+
+@pytest.mark.parametrize("ending", ["", "\n", "\r\n"])
+def test_prompt_file_round_trips_exactly(tmp_path, ending):
+    from webapp_starter import cli
+
+    path = tmp_path / "prompt.txt"
+    path.write_bytes(b"\xef\xbb\xbf" + (TRICKY_PROMPT + ending).encode("utf-8"))
+    assert cli.read_prompt_file(path) == TRICKY_PROMPT
+
+
+@pytest.mark.parametrize("modality,flag", [
+    ("text", "--message"), ("image", "--prompt"), ("video", "--prompt"), ("speech", "--text"), ("vision", "--prompt"),
+])
+def test_cli_mmx_dry_run_passes_the_prompt_as_one_argument(tmp_path, monkeypatch, capsys, modality, flag):
+    from webapp_starter import cli
+
+    monkeypatch.setenv("WEBAPP_STARTER_MMX_CMD", "mmx")
+    path = tmp_path / "prompt.txt"
+    path.write_bytes((TRICKY_PROMPT + "\n").encode("utf-8"))
+    assert cli.main(["mmx", modality, "--prompt-file", str(path), "--dry-run"]) == 0
+    argv = json.loads(capsys.readouterr().out)["argv"]
+    value = argv[argv.index(flag) + 1]
+    assert value.endswith(TRICKY_PROMPT)  # text chat prefixes the role ("user:")
+
+
+def test_cli_mmx_music_dry_run_and_missing_prompt(tmp_path, capsys):
+    from webapp_starter import cli
+
+    path = tmp_path / "prompt.txt"
+    path.write_bytes(TRICKY_PROMPT.encode("utf-8"))
+    assert cli.main(["mmx", "music", "--prompt-file", str(path), "--dry-run"]) == 0
+    assert json.loads(capsys.readouterr().out)["prompt"] == TRICKY_PROMPT
+    assert cli.main(["mmx", "image", "--dry-run"]) == 2
+    (tmp_path / "empty.txt").write_text("\n", encoding="utf-8")
+    assert cli.main(["mmx", "image", "--prompt-file", str(tmp_path / "empty.txt"), "--dry-run"]) == 2
+
+
+@pytest.mark.skipif(os.name != "nt" or not shutil.which("node"), reason="npm .cmd shims exist on Windows only")
+def test_npm_cmd_shim_is_bypassed_so_cmd_exe_cannot_rewrite_arguments(tmp_path):
+    bin_dir = tmp_path / "npm"
+    script = bin_dir / "node_modules" / "fake-mmx" / "dist" / "mmx.mjs"
+    script.parent.mkdir(parents=True)
+    script.write_text("process.stdout.write(JSON.stringify(process.argv.slice(2)));\n", encoding="utf-8")
+    shim = bin_dir / "mmx.cmd"
+    shim.write_text(
+        "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"
+        'SET "_prog=node"\r\n'
+        'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\fake-mmx\\dist\\mmx.mjs" %*\r\n',
+        encoding="utf-8",
+    )
+    assert mmx.direct_launch(str(shim))[1] == str(script)
+    result = mmx.default_run([str(shim), "text", "chat", "--message", "user:" + TRICKY_PROMPT], timeout=30)
+    assert result.ok, result.stderr
+    assert json.loads(result.stdout) == ["text", "chat", "--message", "user:" + TRICKY_PROMPT]
+
+
+def test_direct_launch_leaves_other_commands_alone(tmp_path):
+    assert mmx.direct_launch("mmx") == ["mmx"]
+    other = tmp_path / "tool.cmd"
+    other.write_text("@echo off\r\necho hi %*\r\n", encoding="utf-8")
+    assert mmx.direct_launch(str(other)) == [str(other)]

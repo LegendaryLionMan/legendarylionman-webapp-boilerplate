@@ -41,8 +41,8 @@
   --text-muted: #475569;
   --accent: #1d4ed8;
   --accent-ink: #ffffff;
-  --sky: #0284c7;
-  --mint: #15803d;
+  --sky: #0369a1; /* text token: 5.4:1 or more on every Daylight surface */
+  --mint: #157636; /* 4.9:1 or more on tinted badges */
   --violet: #6d28d9;
   --danger: #b91c1c;
   --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
@@ -58,7 +58,7 @@
   --border-strong: rgba(122, 162, 247, 0.55);
   --text: #c0caf5;
   --text-soft: #a9b1d6;
-  --text-muted: #7882a6;
+  --text-muted: #8790b4; /* 4.9:1 or more on Tokyo Night cards */
   --accent: #7aa2f7;
   --accent-ink: #11131d;
   --sky: #7dcfff;
@@ -680,6 +680,17 @@ kbd {
   gap: 10px;
 }
 
+.button-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+textarea.text-input {
+  resize: vertical;
+  line-height: 1.4;
+}
+
 .hint-text {
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -853,25 +864,35 @@ kbd {
   color: var(--text-soft);
 }
 
-.drawer-backdrop,
-.modal-backdrop {
+.drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 55;
   background: rgba(2, 6, 23, 0.62);
 }
 
-.modal-backdrop {
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.modal-backdrop[hidden],
 .drawer-backdrop[hidden] {
   display: none;
+}
+
+/* An open drawer is modal: the page behind it does not scroll. */
+body.has-drawer-open {
+  overflow: hidden;
+}
+
+/* Native modal dialog: the browser keeps focus inside and makes the page inert. */
+.modal-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: auto;
+}
+
+.modal-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.62);
 }
 
 .modal-card {
@@ -1058,7 +1079,7 @@ kbd {
   .right-inspector,
   .mobile-dock,
   .toast,
-  .modal-backdrop {
+  .modal-dialog {
     display: none !important;
   }
   body {

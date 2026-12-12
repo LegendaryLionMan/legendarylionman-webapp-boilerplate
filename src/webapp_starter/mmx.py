@@ -107,6 +107,34 @@ def resolve_mmx_cmd() -> str:
     return "mmx"
 
 
+_NPM_SHIM_SCRIPT_RE = re.compile(r'"%dp0%\\(?P<script>node_modules\\[^"]+\.(?:m?js|cjs))"\s+%\*', re.IGNORECASE)
+
+
+def direct_launch(cmd: str) -> list[str]:
+    """The argv prefix that runs ``cmd`` without ``cmd.exe`` re-parsing the arguments.
+
+    On Windows, npm installs ``mmx`` as a ``mmx.cmd`` shim. Running a ``.cmd`` file goes
+    through ``cmd.exe``, which cuts arguments at line breaks and rewrites ``%``, ``"`` and
+    ``^`` - a prompt with any of them reaches MiniMax changed. For a standard npm shim the
+    Node script it wraps is started directly instead; anything else is returned unchanged.
+    """
+    path = Path(cmd)
+    if os.name != "nt" or path.suffix.lower() not in (".cmd", ".bat") or not path.is_file():
+        return [cmd]
+    try:
+        match = _NPM_SHIM_SCRIPT_RE.search(path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return [cmd]
+    if not match:
+        return [cmd]
+    script = path.parent / match.group("script").replace("\\", os.sep)
+    node = path.parent / "node.exe"
+    node_cmd = str(node) if node.is_file() else shutil.which("node")
+    if not script.is_file() or not node_cmd:
+        return [cmd]
+    return [node_cmd, str(script)]
+
+
 def is_mmx_available() -> bool:
     """Return True if an executable ``mmx`` binary can be located."""
     cmd = resolve_mmx_cmd()
@@ -209,9 +237,10 @@ def default_run(args: Sequence[str], *, timeout: int = 180, model: Optional[str]
     arg_list = [str(a) for a in args]
     action = " ".join(arg_list[1:3]) if len(arg_list) > 2 else "mmx"
     start = time.monotonic()
+    launch = [*direct_launch(arg_list[0]), *arg_list[1:]] if arg_list else arg_list
     try:
         proc = subprocess.run(
-            arg_list,
+            launch,
             capture_output=True,
             text=True,
             encoding="utf-8",

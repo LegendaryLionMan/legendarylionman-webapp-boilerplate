@@ -29,9 +29,10 @@ MiniMax is **strictly optional** — non-AI web apps run, bundle, test, and pass
 1. **`mmx text chat`**: **NEVER** combine `--quiet` with `--output json` (thinking-only responses print empty stdout). For long JSON prompts with quotes/braces, pass `use_messages_file=True` (writes temp JSON under `%TEMP%` with a bare native path).
 2. **`mmx image generate`**: Always use `--aspect-ratio` (never `--aspect`) and `--out` / `--out-dir` (never `--output`). Use `--area 2K --output-format jpg` and `--image <ref>` for visual consistency.
 3. **`mmx video generate`**: Pass `--model MiniMax-H3 --duration 5 --resolution 768P --ratio 16:9`. Always check `quota_show()` before batching video clips.
-4. **Speech TTS on Windows**: `mmx speech synthesize` can return truncated audio on Windows. Prefer `speech_synthesize_direct()` (direct HTTPS POST to `https://api.minimax.io/v1/t2a_v2`) when exact `voice_modify.intensity` or guaranteed full-length MP3 bytes are required.
-5. **Quota Normalization**: `mmx quota show --output json --quiet` reports `remains_time` in **milliseconds** (`// 1000` for seconds).
-6. **Music Policy**: `mmx music` was retired in upstream `mmx-cli >= 1.0.28`; configure `WEBAPP_STARTER_MUSIC_API_URL` and never bypass `validate_music_model()`.
+4. **Prompts with quotes, line breaks or Unicode**: never build a shell string. Use `python -m webapp_starter.cli mmx <modality> --prompt-file prompt.txt` (UTF-8; `--dry-run` prints the argv without spending credits), or call the `mmx.py` functions, which pass argument lists. On Windows `default_run` starts the Node script behind npm's `mmx.cmd` shim directly (`mmx.direct_launch`), because `cmd.exe` cuts arguments at line breaks and rewrites `%`, `"` and `^`.
+5. **Speech TTS on Windows**: `mmx speech synthesize` can return truncated audio on Windows. Prefer `speech_synthesize_direct()` (direct HTTPS POST to `https://api.minimax.io/v1/t2a_v2`) when exact `voice_modify.intensity` or guaranteed full-length MP3 bytes are required.
+6. **Quota Normalization**: `mmx quota show --output json --quiet` reports `remains_time` in **milliseconds** (`// 1000` for seconds).
+7. **Music Policy**: `mmx music` was retired in upstream `mmx-cli >= 1.0.28`; configure `WEBAPP_STARTER_MUSIC_API_URL` and never bypass `validate_music_model()`.
 
 ## 3. Preflight Check
 
