@@ -284,3 +284,10 @@ def test_bootstrap_of_an_unproven_copy_records_an_unverified_lineage(tmp_path: P
     lineage = json.loads((sandbox / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
     assert lineage["verified"] is False and lineage["revision"] is None
     assert lineage["version"] == bootstrap._template_version(REPO_ROOT)
+
+
+def test_template_only_blocks_are_removed_with_or_without_a_final_newline():
+    block = "<!-- template-only:start -->\n<p>x</p>\n<!-- template-only:end -->"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n  {block}\nb\n") == "a\nb\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\n{block}") == "a\n"
+    assert bootstrap._TEMPLATE_ONLY_RE.sub("", f"a\r\n{block}\r\nb") == "a\r\nb"

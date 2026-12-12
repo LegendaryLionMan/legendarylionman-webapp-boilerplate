@@ -177,6 +177,34 @@ def test_fleet_reports_an_unreadable_sibling_as_unavailable(monkeypatch: pytest.
     assert bu.fleet_drift(report) == ["gone (unavailable)", "gone (ci unknown)"]
 
 
+def test_fleet_reads_ci_runs_for_the_commits_it_judges(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "siblings.json").write_text(json.dumps({
+        "schema_version": 1, "boilerplate_repo": UPSTREAM,
+        "siblings": [{"repo": "o/app", "title": "App", "relation": "adopted", "branch": "main", "summary": "x"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(bu, "resolve_latest_release", lambda *a, **k: {"version": "1.1.0", "source": "test"})
+    monkeypatch.setattr(bu, "_gh_status_json", lambda repo, branch: None)
+    monkeypatch.setattr(bu, "_gh_ok", lambda endpoint: True)
+    monkeypatch.setattr(bu, "_gh_text", lambda *a: None)
+    heads = iter([["head1", "prhead1"], ["head2"]])  # the branch moves between two reads
+    calls: list[str] = []
+    monkeypatch.setattr(bu, "_ci_commits", lambda repo, branch: calls.append(repo) or next(heads))
+    asked: list[str] = []
+
+    def runs(args, default):
+        if "--commit" not in args:
+            return default
+        sha = args[args.index("--commit") + 1]
+        asked.append(sha)
+        return [{"workflowName": "CI", "conclusion": "success", "status": "completed", "headSha": sha, "event": "push"}]
+
+    monkeypatch.setattr(bu, "_gh_quiet", runs)
+    row = bu.collect_fleet_status(tmp_path)["repos"][0]
+    assert calls == ["o/app"] and asked == ["head1", "prhead1"]
+    assert row["ci"] == "verified"
+
+
 # --------------------------------------------------------------------------- related repos
 
 
@@ -501,6 +529,28 @@ def test_overstated_lineage_is_recovered_with_from(repos):
     assert [item["local_path"] for item in recovered["changes"]["merge"]] == ["custom.txt"]
     result = bu.upgrade_apply(derived, remote_url=url, from_version="1.0.0")
     assert "custom.txt" in result["applied"]
+
+
+def test_managed_only_recovery_with_from_leaves_reachable_pending_work(repos):
+    """--from + --managed-only resets the overstated claim, so the later plain apply finishes it."""
+    derived, url, v1 = repos["derived"], repos["url"], repos["v1"]
+    v3 = _release_with_merge_file(repos)
+    state = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))
+    state["boilerplate"].update({"version": "1.2.0", "revision": v3})
+    (derived / "project-status.json").write_text(json.dumps(state, indent=2), encoding="utf-8", newline="\n")
+    _commit(derived, "lineage claimed v1.2.0")
+
+    partial = bu.upgrade_apply(derived, remote_url=url, from_version="1.0.0", managed_only=True)
+    assert partial["pending_merge"] == ["custom.txt"]
+    lineage = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
+    assert (lineage["version"], lineage["revision"]) == ("1.0.0", v1)
+    assert lineage["pending"]["version"] == "1.2.0"
+    _commit(derived, "managed files of v1.2.0")
+
+    full = bu.upgrade_apply(derived, remote_url=url)  # no --from needed any more
+    assert "custom.txt" in full["applied"] and full["pending_merge"] == []
+    lineage = json.loads((derived / "project-status.json").read_text(encoding="utf-8"))["boilerplate"]
+    assert lineage["version"] == "1.2.0" and "pending" not in lineage
 
 
 def _pristine_derived(repos, *, verified) -> Path:

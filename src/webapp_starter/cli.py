@@ -49,6 +49,7 @@ class ProjectStatusError(ValueError):
 
 
 STATUS_STRING_KEYS = ("name", "slug", "kind", "stage", "focus")
+STATUS_REQUIRED_KEYS = ("name", "slug")  # every status file the boilerplate writes carries these
 
 
 def read_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
@@ -63,6 +64,9 @@ def read_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None:
         raise ProjectStatusError(f"{status_path}: malformed JSON ({exc})") from exc
     if not isinstance(data, dict):
         raise ProjectStatusError(f"{status_path}: expected a JSON object, found {type(data).__name__}")
+    missing = [key for key in STATUS_REQUIRED_KEYS if key not in data]
+    if missing:
+        raise ProjectStatusError(f"{status_path}: missing required key(s) {', '.join(map(repr, missing))}")
     for key in STATUS_STRING_KEYS:
         if key in data and not isinstance(data[key], str):
             raise ProjectStatusError(f"{status_path}: {key!r} must be a string")
@@ -81,16 +85,21 @@ def _load_project_status(status_path: Path = PROJECT_STATUS_PATH) -> dict | None
 
 def _write_json_atomic(path: Path, data: dict) -> None:
     tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    os.replace(tmp, path)
+    try:
+        tmp.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)  # gone after a successful replace; removes the leftover otherwise
 
 
 def cmd_status(args: argparse.Namespace) -> int:
     """Show or update project-status.json.
 
     An absent file is created (with defaults) only when ``--stage`` or ``--focus`` asks for an
-    update. A file that exists but is unreadable, malformed or schema-invalid is never
-    replaced: the command fails and the original bytes stay as they were.
+    update. A file that exists but is unreadable, malformed or schema-invalid (not an object,
+    ``name`` or ``slug`` missing, a known key that is not a string, an unknown stage) is never
+    replaced: the command fails and the original bytes stay as they were. A failed write leaves
+    no temp file behind and is reported as an error.
     """
     status_path = Path(args.file) if getattr(args, "file", None) else PROJECT_STATUS_PATH
     try:
@@ -116,7 +125,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         data["focus"] = args.focus.strip()
         changed = True
     if changed:
-        _write_json_atomic(status_path, data)
+        try:
+            _write_json_atomic(status_path, data)
+        except OSError as exc:
+            print(f"ERROR: {status_path}: could not be written ({exc}); it was not changed.", file=sys.stderr)
+            return 1
 
     stage = str(data.get("stage", "00"))
     stage_dir = LIFECYCLE_DIRS.get(stage)

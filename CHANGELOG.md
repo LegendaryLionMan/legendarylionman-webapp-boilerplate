@@ -42,9 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`upgrade --apply --managed-only` no longer marks a release as fully applied (B07).** Before, it moved `version`/`revision` to the target, so the skipped merge files never showed up in a later plan.
   - It now writes them to `boilerplate.pending` and leaves the version where it was.
   - `version` and `upgrade --check` report `partial`. A full `upgrade --apply` brings the merge files in, clears `pending` and advances the lineage. Running it again is a no-op.
-  - New `--from X.Y.Z` on `upgrade --check|--plan|--apply` re-plans from an older release, to recover a lineage an earlier `--managed-only` run overstated.
+  - New `--from X.Y.Z` on `upgrade --check|--plan|--apply` re-plans from an older release, to recover a lineage an earlier `--managed-only` run overstated. Combined with `--managed-only`, it records that older release as the baseline plus the pending merge work, so a later plain `upgrade --apply` finishes it.
 - **`fleet` no longer reports unknown as healthy (B19).**
-  - CI health is read from each sibling's own CI workflow (`ci_workflow` in `tools/siblings.json`) on the default branch's head commit. When release on merge made that head (no workflow runs on it), the check uses the head of the pull request it merged. Pages, CodeQL and dependency-graph runs never count.
+  - CI health is read from each sibling's own CI workflow (`ci_workflow` in `tools/siblings.json`) on the default branch's head commit. When release on merge made that head (no workflow runs on it), the check uses the head of the pull request it merged. Pages, CodeQL and dependency-graph runs never count. The commits are read once per sibling, so runs are always judged against the commits they were fetched for.
   - The states are `verified`, `failed`, `pending` and `unknown`.
   - A sibling whose repository or status file cannot be read is `unavailable`.
   - `--fail-on-drift` now also fails on `unavailable`, CI `failed`/`unknown`, and derived siblings that are `unverified` or `partial`.
@@ -63,25 +63,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Non-AI pages hide the MiniMax sentence, metric tile and shortcut hints, and show an *Installable* tile and a `1 / 3` shortcut row instead.
 - **Bootstrap changes only the version pill** in `site/index.html`. Before, it rewrote every `vX.Y.Z` on the page.
 - **`tools/auto_release.py` handles a project's first releases.**
-  - A repository without any tag no longer crashes `prepare`: it counts PRs over the last 200 commits.
+  - A repository without any tag no longer crashes `prepare`: its first release counts the PRs of the newest 500 first-parent commits (`"first_release_scan"` in `tools/release.json`; a note says when the limit cut the history short).
   - Tags inherited from the boilerplate (`v1.0.0`, `v1.1.0` in a clone) are ignored when looking for the last release, because they are newer than the project's version.
   - A release whose tag already exists stops with instructions, instead of reusing that tag on the wrong commit.
 - **`tools/bootstrap.py` can no longer lose work.**
   - It refuses to run on a checkout that is already initialized: `src/webapp_starter/` is missing, or `project-status.json` is not the template's. It also refuses when the new `src/<package>/` folder already exists. Before, a second run reset a stage-04 project to 00 and dropped its lineage, and an existing `src/<package>/` was deleted.
   - The whole transformation is built in memory, and every generated JSON, TOML and Python file is parsed before anything is written. Writes are atomic. A failure partway through restores every file and removes the new package folder.
   - `--dry-run` writes nothing.
+  - Binary files moved with the package are carried over as they are; only JSON, TOML and Python files are decoded and parsed.
+  - `--render-banner` runs after the project is written. If the renderer fails, bootstrap exits 1 with `banner_error` and the command to rerun, and the project stays initialized.
 - **Bootstrap accepts ordinary metadata and rejects invalid input before writing.**
   - Names with quotes (`My "Blue" App`) and Unicode descriptions (`Grüezi Zürich`) work. Before, they broke `manifest.webmanifest` parsing or failed on a regex escape after the package had already moved.
   - Each file type gets its own escaping: JSON/Python/TOML string bodies, HTML entities.
   - Slugs must be valid PyPA names made of single-hyphen words, not a Python keyword, a standard-library module or the template's own slug (`ocean-` is refused).
   - `--version` must be `MAJOR.MINOR.PATCH`. Names refuse line breaks, `<`, `>` and `*/`.
+  - `--github-user` follows GitHub's login rules: 1–39 letters, digits and single inner hyphens.
   - Errors exit with code 2 and a message.
 - **`cli status` never replaces a broken `project-status.json`.**
-  - Unreadable, malformed JSON, non-object and schema-invalid files (a bad stage, a non-string field) fail with a message and the original bytes kept. Before, `--stage 03` silently overwrote them with defaults.
-  - Valid files are updated atomically, keeping unknown keys and the `boilerplate` lineage.
+  - Unreadable, malformed JSON, non-object and schema-invalid files (`name` or `slug` missing, a bad stage, a non-string field) fail with a message and the original bytes kept. Before, `--stage 03` silently overwrote them with defaults.
+  - Valid files are updated atomically, keeping unknown keys and the `boilerplate` lineage. A failed write is reported as an error and leaves no temp file.
   - A missing file is created only when `--stage` or `--focus` asks for an update.
 - **`tools/install_harness_rules.py` edits only its marker block.**
-  - Indentation, repeated blank lines, trailing spaces, CRLF line endings, a BOM and a missing final newline all survive install → reinstall → uninstall byte for byte.
+  - Indentation, repeated blank lines, trailing spaces, CRLF or lone-CR line endings, a BOM and a missing final newline all survive install → reinstall → uninstall byte for byte.
   - Broken, reversed or duplicated markers stop that file with an `error` entry, and it is left unchanged.
   - Writes are atomic.
 - **`tools/security_audit.py` no longer prints what it found.** Findings report the rule, relative file and line only. The matched secret or personal path is never stored or echoed.
@@ -99,7 +102,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - If you ever ran `upgrade --apply --managed-only`, your recorded version may claim merge files you never received. Check with `upgrade --plan --from <the last version you fully merged>` and apply with `--from` if it lists merge files.
 - `tools/boilerplate_upgrade.py` is managed; the `upgrade` skill (both trees) explains the new `unverified` / `partial` states.
 - `upgrade --apply` brings the fixed `tools/security_audit.py`, `tools/install_harness_rules.py` and the new test as managed files.
-- `tools/bootstrap.py` is reference-only in a derived project, so nothing changes there.
+- `tools/bootstrap.py` is managed, so `upgrade --apply` replaces it, but it only runs once: in an initialized project it now refuses to run and changes nothing.
 - `src/<package>/cli.py` is a merge file: review the `cmd_status` hunk (`read_project_status`, `_write_json_atomic`). Then run `python -m <package>.cli status` once, to confirm your `project-status.json` still validates (stage `00`–`05`, string fields).
 - Scripts that parsed the audit's old `-> <snippet>` output must use `[rule] file:line` instead.
 - Managed this time: `tools/auto_release.py`, `tools/qa_capture.py`, `tests/test_bootstrap.py`, `tests/test_boilerplate_upgrade.py` and `tests/test_auto_release.py`. They now pass in a derived project: run the full suite after the upgrade.
