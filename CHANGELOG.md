@@ -27,18 +27,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - It refuses to run on a checkout that is already initialized: `src/webapp_starter/` is missing, or `project-status.json` is not the template's. It also refuses when the new `src/<package>/` folder already exists. Before, a second run reset a stage-04 project to 00 and dropped its lineage, and an existing `src/<package>/` was deleted.
   - The whole transformation is built in memory, and every generated JSON, TOML and Python file is parsed before anything is written. Writes are atomic. A failure partway through restores every file and removes the new package folder.
   - `--dry-run` writes nothing.
+  - Binary files moved with the package are carried over as they are; only JSON, TOML and Python files are decoded and parsed.
+  - `--render-banner` runs after the project is written. If the renderer fails, bootstrap exits 1 with `banner_error` and the command to rerun, and the project stays initialized.
 - **Bootstrap accepts ordinary metadata and rejects invalid input before writing.**
   - Names with quotes (`My "Blue" App`) and Unicode descriptions (`Grüezi Zürich`) work. Before, they broke `manifest.webmanifest` parsing or failed on a regex escape after the package had already moved.
   - Each file type gets its own escaping: JSON/Python/TOML string bodies, HTML entities.
   - Slugs must be valid PyPA names made of single-hyphen words, not a Python keyword, a standard-library module or the template's own slug (`ocean-` is refused).
   - `--version` must be `MAJOR.MINOR.PATCH`. Names refuse line breaks, `<`, `>` and `*/`.
+  - `--github-user` follows GitHub's login rules: 1–39 letters, digits and single inner hyphens.
   - Errors exit with code 2 and a message.
 - **`cli status` never replaces a broken `project-status.json`.**
-  - Unreadable, malformed JSON, non-object and schema-invalid files (a bad stage, a non-string field) fail with a message and the original bytes kept. Before, `--stage 03` silently overwrote them with defaults.
-  - Valid files are updated atomically, keeping unknown keys and the `boilerplate` lineage.
+  - Unreadable, malformed JSON, non-object and schema-invalid files (`name` or `slug` missing, a bad stage, a non-string field) fail with a message and the original bytes kept. Before, `--stage 03` silently overwrote them with defaults.
+  - Valid files are updated atomically, keeping unknown keys and the `boilerplate` lineage. A failed write is reported as an error and leaves no temp file.
   - A missing file is created only when `--stage` or `--focus` asks for an update.
 - **`tools/install_harness_rules.py` edits only its marker block.**
-  - Indentation, repeated blank lines, trailing spaces, CRLF line endings, a BOM and a missing final newline all survive install → reinstall → uninstall byte for byte.
+  - Indentation, repeated blank lines, trailing spaces, CRLF or lone-CR line endings, a BOM and a missing final newline all survive install → reinstall → uninstall byte for byte.
   - Broken, reversed or duplicated markers stop that file with an `error` entry, and it is left unchanged.
   - Writes are atomic.
 - **`tools/security_audit.py` no longer prints what it found.** Findings report the rule, relative file and line only. The matched secret or personal path is never stored or echoed.
@@ -49,7 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Upgrade notes for derived projects
 - `upgrade --apply` brings the fixed `tools/security_audit.py`, `tools/install_harness_rules.py` and the new test as managed files.
-- `tools/bootstrap.py` is reference-only in a derived project, so nothing changes there.
+- `tools/bootstrap.py` is managed, so `upgrade --apply` replaces it, but it only runs once: in an initialized project it now refuses to run and changes nothing.
 - `src/<package>/cli.py` is a merge file: review the `cmd_status` hunk (`read_project_status`, `_write_json_atomic`). Then run `python -m <package>.cli status` once, to confirm your `project-status.json` still validates (stage `00`–`05`, string fields).
 - Scripts that parsed the audit's old `-> <snippet>` output must use `[rule] file:line` instead.
 - Managed this time: `tools/auto_release.py`, `tools/qa_capture.py`, `tests/test_bootstrap.py`, `tests/test_boilerplate_upgrade.py` and `tests/test_auto_release.py`. They now pass in a derived project: run the full suite after the upgrade.

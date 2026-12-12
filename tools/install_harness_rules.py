@@ -47,7 +47,11 @@ def _render_block(rules_body: str, newline: str = "\n") -> str:
 
 
 def _newline_of(text: str) -> str:
-    return "\r\n" if "\r\n" in text else "\n"
+    if "\r\n" in text:
+        return "\r\n"
+    if "\r" in text and "\n" not in text:
+        return "\r"  # classic Mac line endings
+    return "\n"
 
 
 def _block_span(text: str) -> tuple[int, int] | None:
@@ -101,8 +105,11 @@ def _remove_block(existing: str) -> str:
 def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes(text.encode("utf-8"))
-    os.replace(tmp, path)
+    try:
+        tmp.write_bytes(text.encode("utf-8"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _read(path: Path) -> str:

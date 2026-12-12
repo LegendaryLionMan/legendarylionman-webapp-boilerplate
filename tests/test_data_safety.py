@@ -62,13 +62,60 @@ def test_bootstrap_refuses_an_occupied_package_directory_without_touching_anythi
 def test_bootstrap_refuses_a_second_run_on_an_initialized_project(tmp_path: Path):
     repo = _template_copy(tmp_path / "repo")
     bootstrap.bootstrap_repo(root=repo, name="Ocean", slug="ocean", description="d", resolve_revision=False)
-    status = json.loads((repo / "project-status.json").read_text(encoding="utf-8"))
-    status["stage"] = "04"
-    (repo / "project-status.json").write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
     before = _inventory(repo)
-    with pytest.raises(bootstrap.BootstrapError, match="already initialized"):
+    with pytest.raises(bootstrap.BootstrapError, match="already initialized"):  # the template package is gone
         bootstrap.bootstrap_repo(root=repo, name="Reef", slug="reef", description="d", resolve_revision=False)
     assert _inventory(repo) == before
+
+
+@TEMPLATE_ONLY
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"kind": "project"},  # a project that kept a package named like the template's
+        {"boilerplate": {"repo": "o/r", "version": "1.1.0", "revision": "abc"}},  # lineage recorded
+    ],
+)
+def test_bootstrap_refuses_a_checkout_whose_status_is_not_the_templates(tmp_path: Path, change: dict):
+    repo = _template_copy(tmp_path / "repo")
+    status = json.loads((repo / "project-status.json").read_text(encoding="utf-8"))
+    (repo / "project-status.json").write_text(json.dumps({**status, **change}, indent=2) + "\n", encoding="utf-8")
+    before = _inventory(repo)
+    with pytest.raises(bootstrap.BootstrapError, match="not the boilerplate's template status"):
+        bootstrap.bootstrap_repo(root=repo, name="Reef", slug="reef", description="d", resolve_revision=False)
+    assert _inventory(repo) == before
+
+
+@TEMPLATE_ONLY
+def test_bootstrap_carries_binary_package_files_over(tmp_path: Path):
+    repo = _template_copy(tmp_path / "repo")
+    blob = bytes(range(256))  # not UTF-8
+    (repo / "src" / ("webapp" + "_starter") / "data.bin").write_bytes(blob)
+    bootstrap.bootstrap_repo(root=repo, name="Ocean", slug="ocean", description="d", resolve_revision=False)
+    assert (repo / "src" / "ocean" / "data.bin").read_bytes() == blob
+
+
+@TEMPLATE_ONLY
+def test_bootstrap_reports_a_failed_banner_without_claiming_a_rollback(tmp_path: Path, monkeypatch, capsys):
+    repo = _template_copy(tmp_path / "repo")
+    (repo / "tools" / "render_branding.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+    rc = bootstrap.main(["--root", str(repo), "--name", "Ocean", "--slug", "ocean", "--render-banner"])
+    assert rc == 1
+    assert (repo / "src" / "ocean" / "__init__.py").is_file()  # the project stays initialized
+    printed = capsys.readouterr()
+    assert json.loads(printed.out)["banner_error"]
+    assert "render_branding.py" in printed.err
+
+
+@pytest.mark.parametrize("user", ["-alice", "alice-", "al--ice", "a" * 40, "al ice", ""])
+def test_bootstrap_rejects_invalid_github_logins(user: str):
+    with pytest.raises(ValueError, match="github-user"):
+        bootstrap.validate_github_user(user)
+
+
+@pytest.mark.parametrize("user", ["a", "LegendaryLionMan", "dev-ops-2", "a" * 39])
+def test_bootstrap_accepts_valid_github_logins(user: str):
+    assert bootstrap.validate_github_user(user) == user
 
 
 @TEMPLATE_ONLY
@@ -181,6 +228,8 @@ def _status_args(path: Path, *extra: str) -> list[str]:
         b"[1, 2, 3]\n",  # not an object
         b'{"name": "x", "slug": "x", "kind": "project", "stage": "09", "focus": ""}\n',  # bad stage
         b'{"name": 5, "slug": "x", "kind": "project", "stage": "01", "focus": ""}\n',  # wrong type
+        b"{}\n",  # required keys missing
+        b'{"name": "x", "stage": "01"}\n',  # slug missing
         b"\xff\xfe not utf-8",  # unreadable
     ],
 )
@@ -207,6 +256,21 @@ def test_status_update_keeps_unknown_keys_and_lineage(tmp_path: Path):
     assert not list(tmp_path.glob("*.tmp")), "atomic write leaves no temp file"
 
 
+def test_status_reports_a_failed_write_and_leaves_no_temp_file(tmp_path: Path, monkeypatch, capsys):
+    path = tmp_path / "project-status.json"
+    original = b'{"name": "Reef", "slug": "reef", "stage": "02"}\n'
+    path.write_bytes(original)
+
+    def fail(src, dst):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(cli.os, "replace", fail)
+    assert cli.main(_status_args(path, "--stage", "03")) == 1
+    assert "could not be written" in capsys.readouterr().err
+    assert path.read_bytes() == original
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["project-status.json"]
+
+
 def test_status_creates_a_missing_file_only_when_asked_to_update(tmp_path: Path):
     path = tmp_path / "project-status.json"
     assert cli.main(_status_args(path)) == 0
@@ -223,6 +287,7 @@ def test_status_creates_a_missing_file_only_when_asked_to_update(tmp_path: Path)
         b"# Notes\r\n\r\n\r\n  keep  \r\nlast\r\n",
         b"\xef\xbb\xbf# BOM file\nGr\xc3\xbcezi Z\xc3\xbcrich\n",
         b"no final newline",
+        b"# Classic Mac\rline two\r",  # lone CR line endings
         b"",
     ],
 )
@@ -239,6 +304,8 @@ def test_harness_rules_round_trip_is_byte_identical(tmp_path: Path, original: by
     assert install_harness_rules.START_MARKER.encode() in installed
     if b"\r\n" in original:
         assert b"\n" not in installed.replace(b"\r\n", b"")  # the block follows the file's line endings
+    elif b"\r" in original:
+        assert b"\n" not in installed  # lone CR stays lone CR
 
     rc, _ = install_harness_rules.install_rules(home=home)  # second install: no change
     assert rc == 0 and target.read_bytes() == installed
@@ -302,10 +369,18 @@ def test_security_audit_reports_location_but_never_the_matched_text(tmp_path: Pa
     assert "leak.txt:1" in printed.out and "leak.txt:2" in printed.out
 
 
-def test_security_audit_has_no_false_positive_on_placeholders(tmp_path: Path):
-    placeholder = "C:" + "\\" + "Users" + "\\" + "<user>" + "\\" + "app"
+@pytest.mark.parametrize("user", ["<user>", "alice", "runner", "username"])
+def test_security_audit_has_no_false_positive_on_placeholders(tmp_path: Path, user: str):
+    placeholder = "C:" + "\\" + "Users" + "\\" + user + "\\" + "app"
     (tmp_path / "doc.md").write_text(f"Example: {placeholder} and sk-short\n", encoding="utf-8")
     assert security_audit.scan_repo(tmp_path) == []
+
+
+def test_security_audit_allowlist_is_what_keeps_placeholder_users_quiet(tmp_path: Path, monkeypatch):
+    path = "C:" + "\\" + "Users" + "\\" + "alice" + "\\" + "app"
+    (tmp_path / "doc.md").write_text(f"Example: {path}\n", encoding="utf-8")
+    monkeypatch.setattr(security_audit, "ALLOWED_PLACEHOLDER_USERS", set())
+    assert [f["rule"] for f in security_audit.scan_repo(tmp_path)] == ["hardcoded_windows_user_path"]
 
 
 def test_security_audit_has_a_fixed_label_for_every_rule():
