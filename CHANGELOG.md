@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.4] - 2026-12-12
+
 ### Fixed
 - **Installing or updating one app no longer empties another app's offline copy (B01).** All GitHub Pages sites of one owner share one origin and its Cache Storage.
   - `site/sw.js` used to delete every cache but its own on activation. Caches are now named `<slug>:<scope path>:v<VERSION>`, and the worker deletes only its own older versions and its own pre-scoping cache.
@@ -50,6 +52,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Service worker (project-owned `site/sw.js`, port by hand):** every Pages site of yours shares one origin, so the old "delete every other cache" activation wipes your other apps' offline copies. Copy `site/sw.js` from this release and set `APP` to your slug and `SHELL` to your files. If you have a custom worker, apply the four rules in `04. Documentation/BOILERPLATE-UPGRADES.md` § 8 instead. Installed copies download the shell once more on their next visit.
 - `src/<package>/bundler.py` and `cli.py` are merge files. After the upgrade, run `python -m <package>.cli build`: a build that now fails names the unsupported feature (move classic `defer` scripts to the end of `<body>`, replace `srcset` with `src`, merge `@import`ed CSS). Then run `python -m <package>.cli doctor --strict` and fix what it reports.
 - `.github/workflows/release.yml` is a merge file: take the new one whole unless you changed it. If your `tools/release.json` lists `publish` workflows other than `release.yml`, give them `workflow_dispatch` too.
+
+### Pull requests
+- fix: scoped service worker, strict offline bundle, truthful doctor, verified release assets (W4: B01, B08, B10, B17) (#12)
 
 ## [v1.1.3] - 2026-12-12
 
