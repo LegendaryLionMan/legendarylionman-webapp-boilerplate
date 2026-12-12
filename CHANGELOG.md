@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.3] - 2026-12-12
+
 ### Fixed
 - **Bootstrap no longer records a lineage it cannot prove (B06).** Before, it recorded the upstream tag's commit as `revision` whatever the copy really came from. A copy of `main` after the tag then upgraded from the wrong base, and upstream changes landed as silent overwrites.
   - It records `verified: true` only when `HEAD` is the tag's commit, or the checkout is a clone of the boilerplate with `HEAD` on an upstream branch.
@@ -28,6 +30,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Projects bootstrapped before this release keep their lineage as it is (no `verified` key: trusted as before).
   - If you ever ran `upgrade --apply --managed-only`, your recorded version may claim merge files you never received. Check with `upgrade --plan --from <the last version you fully merged>` and apply with `--from` if it lists merge files.
 - `tools/boilerplate_upgrade.py` is managed; the `upgrade` skill (both trees) explains the new `unverified` / `partial` states.
+
+### Pull requests
+- fix: proven lineage, pending managed-only upgrades, honest fleet health (W3: B06, B07, B19) (#11)
 
 ## [v1.1.2] - 2026-12-12
 
