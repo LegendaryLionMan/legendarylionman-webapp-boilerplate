@@ -23,6 +23,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - A repository without any tag no longer crashes `prepare`: its first release counts the PRs of the newest 500 first-parent commits (`"first_release_scan"` in `tools/release.json`; a note says when the limit cut the history short).
   - Tags inherited from the boilerplate (`v1.0.0`, `v1.1.0` in a clone) are ignored when looking for the last release, because they are newer than the project's version.
   - A release whose tag already exists stops with instructions, instead of reusing that tag on the wrong commit.
+
+### Added
+- CI job **`generated app`**: bootstraps *Harbor studio* (Python 3.13) and *Harbor plain* `--without-mmx` (Python 3.11) from the PR's tree and commits each to a fresh Git index. It installs each one editable and checks that imports resolve to the generated package. It then runs `status`, `doctor`, `models`, `build`, the console script, `version --offline`, `registry --check`, `security_audit.py`, the full test suite with browser tests, and `qa_capture.py` (6 screenshots). In a derived project the job skips itself.
+
+### Upgrade notes for derived projects
+- Managed this time: `tools/auto_release.py`, `tools/qa_capture.py`, `tests/test_bootstrap.py`, `tests/test_boilerplate_upgrade.py` and `tests/test_auto_release.py`. They now pass in a derived project: run the full suite after the upgrade.
+- Merge files: review the `tests/test_e2e_browser.py` hunk (every layout case runs for both MiniMax modes) and the new `generated` job in `.github/workflows/ci.yml`. The job skips itself in a project, so you may also leave it out.
+- Project-owned files you may want to update by hand:
+  - In `site/index.html`, `site/styles.css` and `site/app.js`: the `mmx-feature` / `mmx-off-feature` pairs (hero sentence, metric tile, shortcut rows) and the `.mmx-off-feature` CSS rule.
+  - Your README intro and onboarding steps, if they still describe the template.
+  - In `CHANGELOG.md`: an `## [Unreleased]` heading above the newest version.
+- If your repository was **cloned** from the boilerplate (not created with *Use this template*), it may carry the boilerplate's tags. Release on merge now ignores tags newer than your version. A clash is reported when your own version reaches one of them: delete it then, with `git push origin :refs/tags/vX.Y.Z`.
+
+## [v1.1.1] - 2026-12-12
+
+### Fixed
 - **`tools/bootstrap.py` can no longer lose work.**
   - It refuses to run on a checkout that is already initialized: `src/webapp_starter/` is missing, or `project-status.json` is not the template's. It also refuses when the new `src/<package>/` folder already exists. Before, a second run reset a stage-04 project to 00 and dropped its lineage, and an existing `src/<package>/` was deleted.
   - The whole transformation is built in memory, and every generated JSON, TOML and Python file is parsed before anything is written. Writes are atomic. A failure partway through restores every file and removes the new package folder.
@@ -47,7 +63,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`tools/security_audit.py` no longer prints what it found.** Findings report the rule, relative file and line only. The matched secret or personal path is never stored or echoed.
 
 ### Added
-- CI job **`generated app`**: bootstraps *Harbor studio* (Python 3.13) and *Harbor plain* `--without-mmx` (Python 3.11) from the PR's tree and commits each to a fresh Git index. It installs each one editable and checks that imports resolve to the generated package. It then runs `status`, `doctor`, `models`, `build`, the console script, `version --offline`, `registry --check`, `security_audit.py`, the full test suite with browser tests, and `qa_capture.py` (6 screenshots). In a derived project the job skips itself.
 - `tests/test_data_safety.py` (managed): hash-inventory and byte-comparison regressions for the cases above, all in disposable copies and fake home directories. The bootstrap cases skip in generated projects.
 
 ### Upgrade notes for derived projects
@@ -55,13 +70,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tools/bootstrap.py` is managed, so `upgrade --apply` replaces it, but it only runs once: in an initialized project it now refuses to run and changes nothing.
 - `src/<package>/cli.py` is a merge file: review the `cmd_status` hunk (`read_project_status`, `_write_json_atomic`). Then run `python -m <package>.cli status` once, to confirm your `project-status.json` still validates (stage `00`–`05`, string fields).
 - Scripts that parsed the audit's old `-> <snippet>` output must use `[rule] file:line` instead.
-- Managed this time: `tools/auto_release.py`, `tools/qa_capture.py`, `tests/test_bootstrap.py`, `tests/test_boilerplate_upgrade.py` and `tests/test_auto_release.py`. They now pass in a derived project: run the full suite after the upgrade.
-- Merge files: review the `tests/test_e2e_browser.py` hunk (every layout case runs for both MiniMax modes) and the new `generated` job in `.github/workflows/ci.yml`. The job skips itself in a project, so you may also leave it out.
-- Project-owned files you may want to update by hand:
-  - In `site/index.html`, `site/styles.css` and `site/app.js`: the `mmx-feature` / `mmx-off-feature` pairs (hero sentence, metric tile, shortcut rows) and the `.mmx-off-feature` CSS rule.
-  - Your README intro and onboarding steps, if they still describe the template.
-  - In `CHANGELOG.md`: an `## [Unreleased]` heading above the newest version.
-- If your repository was **cloned** from the boilerplate (not created with *Use this template*), it may carry the boilerplate's tags. Release on merge now ignores tags newer than your version. A clash is reported when your own version reaches one of them: delete it then, with `git push origin :refs/tags/vX.Y.Z`.
+
+### Pull requests
+- fix: data safety in bootstrap, status updates, harness rules and audit output (#9)
 
 ## [v1.1.0] - 2026-12-12
 
