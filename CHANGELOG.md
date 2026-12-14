@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- `01. Planning/PROJECT-REVIEW.md`: Grundkenntnistest Zürich's service worker no longer deletes other apps' caches on the shared `legendarylionman.github.io` origin. It was fixed there in `b4595e5`, so the sibling matrix now marks it fixed instead of affected.
+
 ## [v1.1.5] - 2026-12-12
 
 ### Fixed
