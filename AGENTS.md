@@ -69,6 +69,8 @@ python -m webapp_starter.cli build
 python -m pytest tests/ -q
 python tools/qa_capture.py
 python tools/security_audit.py
+python tools/security_gate.py --profile webapp --offline --fail-on high
+python tools/deps_check.py --profile webapp --offline --markdown
 python tools/boilerplate_upgrade.py registry --check
 ```
 
@@ -87,6 +89,7 @@ Read the matching skill before modifying its subsystem:
 - [`webapp-mmx-multimodal`](.agents/skills/webapp-mmx-multimodal/SKILL.md)
 - [`webapp-mobile-tablet-ux`](.agents/skills/webapp-mobile-tablet-ux/SKILL.md)
 - [`webapp-qa-validation`](.agents/skills/webapp-qa-validation/SKILL.md)
+- [`security-and-deps`](.agents/skills/security-and-deps/SKILL.md)
 - [`maintain-project-docs`](.agents/skills/maintain-project-docs/SKILL.md)
 - [`boilerplate-upgrade`](.agents/skills/boilerplate-upgrade/SKILL.md)
 - [`boilerplate-contribute`](.agents/skills/boilerplate-contribute/SKILL.md)

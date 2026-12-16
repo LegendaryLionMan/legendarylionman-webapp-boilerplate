@@ -710,3 +710,51 @@ def test_every_width_keeps_targets_overflow_and_text_contrast(servers: dict[str,
         assert problems == [], problems
         assert errors == [], errors
         browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)])
+def test_wcag_aa_landmarks_labels_and_heading_hierarchy(servers: dict[str, str], width: int, height: int):
+    """Verify WCAG 2.1 AA structural landmarks, accessible names, labels, and single H1 without external CDNs."""
+    with sync_playwright() as p:
+        browser, page, errors = _new_page(p, width, height)
+        page.goto(servers["ai_url"], wait_until="load")
+        report = page.evaluate("""() => {
+            const issues = [];
+            if (!document.documentElement.lang) issues.push("missing <html lang>");
+            if (!document.querySelector("main")) issues.push("missing <main> landmark");
+            const h1s = [...document.querySelectorAll("h1")].filter(el => el.getClientRects().length > 0);
+            if (h1s.length !== 1) issues.push(`expected 1 visible <h1>, got ${h1s.length}`);
+
+            let prevLevel = 0;
+            for (const h of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+                if (!h.getClientRects().length || h.closest("[hidden]")) continue;
+                const lvl = Number(h.tagName.slice(1));
+                if (prevLevel && lvl > prevLevel + 1) issues.push(`skipped heading level h${prevLevel}->h${lvl}`);
+                prevLevel = lvl;
+            }
+
+            for (const btn of document.querySelectorAll("button, a[href], [role='tab']")) {
+                if (!btn.getClientRects().length || btn.closest("[hidden],[inert]")) continue;
+                const name = (btn.getAttribute("aria-label") || btn.getAttribute("aria-labelledby") || btn.textContent || "").trim();
+                if (!name) issues.push(`unnamed control: ${btn.outerHTML.slice(0, 80)}`);
+            }
+
+            for (const img of document.querySelectorAll("img")) {
+                if (!img.hasAttribute("alt")) issues.push(`img missing alt: ${img.src.slice(0, 60)}`);
+            }
+
+            for (const field of document.querySelectorAll("input, select, textarea")) {
+                if (!field.getClientRects().length || field.type === "hidden" || field.closest("[hidden],[inert]")) continue;
+                const id = field.id;
+                const hasLabel = (id && document.querySelector(`label[for="${CSS.escape(id)}"]`))
+                    || field.closest("label")
+                    || field.getAttribute("aria-label")
+                    || field.getAttribute("aria-labelledby");
+                if (!hasLabel) issues.push(`unlabeled form control: ${field.tagName}#${id || "?"}`);
+            }
+            return issues;
+        }""")
+        assert report == [], f"WCAG 2.1 AA structural issues ({width}x{height}): {report}"
+        assert errors == [], errors
+        browser.close()

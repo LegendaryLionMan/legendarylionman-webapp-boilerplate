@@ -66,6 +66,8 @@ jobs:
         run: python -m pytest tests/ -q -m "not browser"
       - name: Run secret & hardcoded-path security audit
         run: python tools/security_audit.py
+      - name: Run offline release security, credentials & .gitignore gate
+        run: python tools/security_gate.py --profile webapp --offline --fail-on high
 
   browser:
     name: browser E2E (Playwright, Chromium)
@@ -159,6 +161,7 @@ jobs:
           python tools/boilerplate_upgrade.py version --offline
           python tools/boilerplate_upgrade.py registry --check
           python tools/security_audit.py
+          python tools/security_gate.py --profile webapp --offline --fail-on high
       - name: Full test suite of the generated app (unit + browser)
         if: steps.kind.outputs.template == 'true'
         working-directory: ${{ runner.temp }}/app

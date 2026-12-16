@@ -1034,6 +1034,63 @@ def _gh_quiet(args: list[str], default: Any) -> Any:
         return default
 
 
+def _security_posture(repo: str, runs: list[dict[str, Any]], commits: list[str]) -> dict[str, Any]:
+    """Collect live GitHub Security Center posture for ``repo`` without guessing unreadable fields."""
+    repo_meta = _gh_quiet(["api", f"repos/{repo}"], None)
+    sec_analysis = (repo_meta or {}).get("security_and_analysis") if isinstance(repo_meta, dict) else None
+    push_prot = None
+    secret_scan = None
+    if isinstance(sec_analysis, dict):
+        pp_raw = (sec_analysis.get("secret_scanning_push_protection") or {}).get("status")
+        ss_raw = (sec_analysis.get("secret_scanning") or {}).get("status")
+        push_prot = (pp_raw == "enabled") if pp_raw is not None else None
+        secret_scan = (ss_raw == "enabled") if ss_raw is not None else None
+
+    dep_alerts = _gh_quiet(["api", f"repos/{repo}/dependabot/alerts?state=open&per_page=100"], None)
+    codeql_alerts = _gh_quiet(["api", f"repos/{repo}/code-scanning/alerts?state=open&per_page=100"], None)
+    secret_alerts = _gh_quiet(["api", f"repos/{repo}/secret-scanning/alerts?state=open&per_page=100"], None)
+    dep_count = len(dep_alerts) if isinstance(dep_alerts, list) else None
+    codeql_count = len(codeql_alerts) if isinstance(codeql_alerts, list) else None
+    secret_count = len(secret_alerts) if isinstance(secret_alerts, list) else None
+    sec_gate = ci_health(runs, "Security Scan", commits) if commits else "unknown"
+    return {
+        "security_gate": sec_gate,
+        "push_protection": push_prot,
+        "secret_scanning": secret_scan,
+        "dependabot_alerts": dep_count,
+        "codeql_alerts": codeql_count,
+        "secret_alerts": secret_count,
+    }
+
+
+def enable_repo_security(repo: str) -> dict[str, Any]:
+    """Enable Dependabot alerts, automated fixes, secret scanning, push protection, and CodeQL default setup."""
+    results: dict[str, Any] = {"repo": repo}
+    actions: list[tuple[str, list[str]]] = [
+        ("vulnerability_alerts", ["gh", "api", "-X", "PUT", f"repos/{repo}/vulnerability-alerts"]),
+        ("automated_security_fixes", ["gh", "api", "-X", "PUT", f"repos/{repo}/automated-security-fixes"]),
+        (
+            "secret_scanning_and_push_protection",
+            [
+                "gh", "api", "-X", "PATCH", f"repos/{repo}",
+                "-F", "security_and_analysis[secret_scanning][status]=enabled",
+                "-F", "security_and_analysis[secret_scanning_push_protection][status]=enabled",
+            ],
+        ),
+        (
+            "codeql_default_setup",
+            ["gh", "api", "-X", "PATCH", f"repos/{repo}/code-scanning/default-setup", "-f", "state=configured"],
+        ),
+    ]
+    for label, cmd in actions:
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+            results[label] = "enabled" if proc.returncode == 0 else f"warning ({proc.stderr.strip()[:120]})"
+        except (OSError, subprocess.SubprocessError) as exc:
+            results[label] = f"warning ({exc})"
+    return results
+
+
 def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owner: str = "LegendaryLionMan") -> dict[str, Any]:
     """Live lineage, release, CI and repository-setting status of every registered sibling."""
     latest = resolve_latest_release(DEFAULT_REPO)
@@ -1057,7 +1114,9 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
             status = "partial"
         releases = _gh_quiet(["release", "list", "--repo", repo, "--limit", "1", "--json", "tagName"], [])
         commits = _ci_commits(repo, branch)  # fetched once: the runs are read for exactly these commits
-        ci = ci_health(_ci_runs(repo, commits), entry.get("ci_workflow", "CI"), commits)
+        runs = _ci_runs(repo, commits)
+        ci = ci_health(runs, entry.get("ci_workflow", "CI"), commits)
+        sec = _security_posture(repo, runs, commits)
         prs = _gh_quiet(["pr", "list", "--repo", repo, "--state", "open", "--json", "number"], [])
         rows.append({
             "name": repo.split("/", 1)[1],
@@ -1075,6 +1134,7 @@ def collect_fleet_status(root: Path = REPO_ROOT, *, discover: bool = False, owne
             "main_protected": _gh_ok(f"repos/{repo}/branches/{branch}/protection"),
             "pages": _gh_ok(f"repos/{repo}/pages"),
             "related_repos": related_status(registry, repo, _gh_text(repo, branch, "README.md")),
+            **sec,
         })
     report: dict[str, Any] = {"latest_boilerplate_version": latest_version, "repos": rows}
     if discover:
@@ -1167,7 +1227,30 @@ def fleet_drift(report: dict[str, Any]) -> list[str]:
         for row in report.get("repos", [])
         if row.get("related_repos") not in (None, "ok", "unknown")
     ]
+    drift += [
+        f"{row['name']} (security-gate failed)"
+        for row in report.get("repos", [])
+        if row.get("security_gate") == "failed"
+    ]
     return drift
+
+
+def _format_security_cell(row: dict[str, Any]) -> str:
+    gate = row.get("security_gate") or "unknown"
+    dep = row.get("dependabot_alerts")
+    cql = row.get("codeql_alerts")
+    sec = row.get("secret_alerts")
+    pp = row.get("push_protection")
+    alerts = []
+    if isinstance(dep, int):
+        alerts.append(f"D:{dep}")
+    if isinstance(cql, int):
+        alerts.append(f"C:{cql}")
+    if isinstance(sec, int):
+        alerts.append(f"S:{sec}")
+    pp_label = "PP:on" if pp is True else ("PP:off" if pp is False else "")
+    extras = ", ".join([x for x in (" ".join(alerts), pp_label) if x])
+    return f"{gate} ({extras})" if extras else gate
 
 
 def format_fleet_markdown(report: dict[str, Any]) -> str:
@@ -1175,8 +1258,8 @@ def format_fleet_markdown(report: dict[str, Any]) -> str:
     lines = [
         f"Boilerplate latest release: `v{latest}`",
         "",
-        "| Repository | Relation | App Release | Boilerplate | Status vs Latest | Last CI on default branch | Open PRs | Protected | Pages | Related repos | Notes |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |",
+        "| Repository | Relation | App Release | Boilerplate | Status vs Latest | Last CI on default branch | Security Center | Open PRs | Protected | Pages | Related repos | Notes |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |",
     ]
     for row in report.get("repos", []):
         notes = []
@@ -1192,13 +1275,15 @@ def format_fleet_markdown(report: dict[str, Any]) -> str:
             notes.append("repository or project-status.json could not be read")
         if row.get("ci") in ("failed", "unknown"):
             notes.append(f"CI ({row.get('ci_workflow', 'CI')}) {row['ci']} on the default branch head")
+        if row.get("security_gate") == "failed":
+            notes.append("Security Scan failed")
         related = row.get("related_repos") or "unknown"
         if related in ("missing", "stale"):
             notes.append("run `related --write`")
         bp = f"`v{row['boilerplate_version']}` (`{row['boilerplate_revision']}`)" if row["boilerplate_version"] != "-" else "`-`"
         lines.append(
             f"| [`{row['name']}`](https://github.com/{row['repo']}) | {row['relation']} | `{row['app_release']}` | {bp} | "
-            f"**{row['status']}** | {row['last_ci']} | {row['open_prs']} | "
+            f"**{row['status']}** | {row['last_ci']} | {_format_security_cell(row)} | {row['open_prs']} | "
             f"{'Yes' if row['main_protected'] else 'No'} | {'Yes' if row['pages'] else 'No'} | {related} | {'; '.join(notes) or '-'} |"
         )
     if report.get("unregistered"):
@@ -1261,6 +1346,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rel_mode = p_rel.add_mutually_exclusive_group(required=True)
     p_rel_mode.add_argument("--check", action="store_true")
     p_rel_mode.add_argument("--write", action="store_true")
+
+    p_sec = sub.add_parser("security-sync", help="Enable Dependabot alerts, automated fixes, secret scanning, push protection & CodeQL")
+    sec_tgt = p_sec.add_mutually_exclusive_group(required=True)
+    sec_tgt.add_argument("--repo", help="GitHub OWNER/NAME repository")
+    sec_tgt.add_argument("--all-fleet", action="store_true", help="Apply to boilerplate and every sibling in tools/siblings.json")
 
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -1377,6 +1467,10 @@ def main(argv: list[str] | None = None) -> int:
                       f"Run `related --repo {args.repo} --dir {args.dir} --write`.", file=sys.stderr)
                 return 1
             print(f"{readme} is up to date.")
+            return 0
+        if args.command == "security-sync":
+            targets = [args.repo] if args.repo else [DEFAULT_REPO, *(s["repo"] for s in load_siblings(root)["siblings"])]
+            _print_json([enable_repo_security(repo) for repo in targets])
             return 0
     except (ValueError, subprocess.CalledProcessError) as exc:
         detail = getattr(exc, "stderr", None)

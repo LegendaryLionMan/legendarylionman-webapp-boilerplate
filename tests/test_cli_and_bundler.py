@@ -367,3 +367,12 @@ def test_mmx_doctor_parses_the_version_without_paid_calls():
     info = mmx.mmx_doctor(runner=runner)
     assert info["installed"] is True and info["supported"] is False and info["min_version"] == "1.0.31"
     assert all(c[1:] in (["--version"], ["auth", "status", "--output", "json"]) for c in calls)
+
+
+def test_offline_standalone_bundle_stays_within_size_budget(tmp_path: Path):
+    status_file = paths.PROJECT_STATUS_PATH
+    status = json.loads(status_file.read_text(encoding="utf-8")) if status_file.is_file() else {}
+    budget_kb = int(status.get("offline_bundle_budget_kb") or 512)
+    out = bundler.build_standalone_html(paths.SITE_DIR, tmp_path / "standalone.html")
+    size_kb = out.stat().st_size / 1024.0
+    assert 0 < size_kb <= budget_kb, f"Offline bundle is {size_kb:.1f} KiB, exceeds {budget_kb} KiB budget"
