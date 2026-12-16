@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Synced `tools/security_gate.py` with StopWatch boilerplate `v1.7.2`: tightened `EXTERNAL_URL_ATTR_RE` to match `<script>`/`<link>` external CDN loads (avoiding false positives on plain `<a href="https://...">` links) and renamed `*_SECRET_GITIGNORE` constants to `*_REQUIRED_IGNORES`.
+
+### Upgrade notes for derived projects
+- Automatic via `boilerplate_upgrade.py upgrade --apply`: updates `tools/security_gate.py` cleanly.
+
 ## [v1.1.6] - 2026-12-16
 
 ### Added
@@ -169,7 +175,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Project-owned files you may want to update by hand:
   - In `site/index.html`, `site/styles.css` and `site/app.js`: the `mmx-feature` / `mmx-off-feature` pairs (hero sentence, metric tile, shortcut rows) and the `.mmx-off-feature` CSS rule.
   - Your README intro and onboarding steps, if they still describe the template.
-  - In `CHANGELOG.md`: an `## [Unreleased]` heading above the newest version.
+  - In `CHANGELOG.md`: an `## [Unreleased]
+
+### Changed
+- Synced `tools/security_gate.py` with StopWatch boilerplate `v1.7.2`: tightened `EXTERNAL_URL_ATTR_RE` to match `<script>`/`<link>` external CDN loads (avoiding false positives on plain `<a href="https://...">` links) and renamed `*_SECRET_GITIGNORE` constants to `*_REQUIRED_IGNORES`.
+
+### Upgrade notes for derived projects
+- Automatic via `boilerplate_upgrade.py upgrade --apply`: updates `tools/security_gate.py` cleanly.` heading above the newest version.
 - If your repository was **cloned** from the boilerplate (not created with *Use this template*), it may carry the boilerplate's tags. Release on merge now ignores tags newer than your version. A clash is reported when your own version reaches one of them: delete it then, with `git push origin :refs/tags/vX.Y.Z`.
 
 ### Pull requests

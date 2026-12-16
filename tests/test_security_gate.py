@@ -15,11 +15,11 @@ from tools import security_gate as sg  # noqa: E402
 
 
 def _seed_clean_repo(root: Path, *, profile: str = "webapp") -> None:
-    patterns = [pat for pat, _ in sg.COMMON_SECRET_GITIGNORE + sg.COMMON_RUNTIME_GITIGNORE]
+    patterns = [pat for pat, _ in sg.COMMON_REQUIRED_IGNORES + sg.COMMON_RUNTIME_GITIGNORE]
     if profile == "webapp":
         patterns += [pat for pat, _ in sg.WEBAPP_RUNTIME_GITIGNORE]
     else:
-        patterns += [pat for pat, _ in sg.STOPWATCH_SECRET_GITIGNORE + sg.STOPWATCH_RUNTIME_GITIGNORE]
+        patterns += [pat for pat, _ in sg.STOPWATCH_REQUIRED_IGNORES + sg.STOPWATCH_RUNTIME_GITIGNORE]
     (root / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
     (root / "project-status.json").write_text('{"name":"Demo","slug":"demo","version":"0.1.0"}', encoding="utf-8")
 
@@ -82,3 +82,16 @@ def test_sbom_exports_cyclonedx_components():
     names = {c["name"] for c in sbom["components"]}
     assert "pytest" in names
     assert "actions/checkout" in names
+
+
+def test_external_cdn_check_ignores_anchor_links_but_flags_scripts_and_stylesheets(tmp_path: Path):
+    _seed_clean_repo(tmp_path)
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "links.html").write_text('<a href="https://example.com">Docs</a>\n', encoding="utf-8")
+    clean = sg.run_security_gate(tmp_path, profile="webapp", offline=True)
+    assert not any(f["rule"] == "static.bundle.external_asset" for f in clean["findings"])
+
+    (dist / "cdn.html").write_text('<script src="https://cdn.example.com/lib.js"></script>\n', encoding="utf-8")
+    flagged = sg.run_security_gate(tmp_path, profile="webapp", offline=True)
+    assert any(f["rule"] == "static.bundle.external_asset" for f in flagged["findings"])
