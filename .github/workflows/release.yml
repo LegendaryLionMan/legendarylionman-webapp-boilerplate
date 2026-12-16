@@ -66,6 +66,8 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: python tools/auto_release.py check-tag "$TAG"
+      - name: Run offline security, credentials & .gitignore gate on tagged commit
+        run: python tools/security_gate.py --profile webapp --offline --fail-on high
       - name: Test the tagged commit
         run: |
           pip install -e ".[dev]"
@@ -79,18 +81,40 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  security-gate:
     needs: verify
+    uses: ./.github/workflows/security-scan.yml
+    with:
+      profile: webapp
+      fail_on: high
+      upload_sbom: true
+
+  publish:
+    needs: [verify, security-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: standalone-html
           path: dist
-      - name: Attach it to the GitHub Release
+      - uses: actions/download-artifact@v8
+        with:
+          name: security-report
+          path: release-security
+      - uses: actions/download-artifact@v8
+        with:
+          name: sbom
+          path: release-sbom
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*.html"
+      - name: Attach release assets, security report & SBOM to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -103,8 +127,10 @@ jobs:
             echo "::error::$TAG moved from $SHA to $now while this run verified it; run the workflow again."
             exit 1
           fi
+          cp release-security/SECURITY-REPORT.md "dist/SECURITY-REPORT-$TAG.md"
+          cp release-sbom/sbom.cdx.json "dist/sbom-$TAG.cdx.json"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.html --clobber
+            gh release upload "$TAG" dist/*.html "dist/SECURITY-REPORT-$TAG.md" "dist/sbom-$TAG.cdx.json" --clobber
           else
-            gh release create "$TAG" dist/*.html --title "$TAG" --generate-notes --verify-tag
+            gh release create "$TAG" dist/*.html "dist/SECURITY-REPORT-$TAG.md" "dist/sbom-$TAG.cdx.json" --title "$TAG" --generate-notes --verify-tag
           fi

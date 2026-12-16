@@ -316,7 +316,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         env = {**os.environ, "RELEASE_VERSION": new}
         for command in cfg["after_bump"]:
             print(f"$ {command}", file=sys.stderr)
-            subprocess.run(command, shell=True, cwd=REPO_ROOT, check=True, env=env, stdout=sys.stderr)
+            subprocess.run(command, shell=True, cwd=REPO_ROOT, check=True, env=env, stdout=sys.stderr)  # nosec B602: command is read from repo-owned tools/release.json
     print(json.dumps(plan, ensure_ascii=False))
     return 0
 

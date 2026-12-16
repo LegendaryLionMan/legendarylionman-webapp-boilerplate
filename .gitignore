@@ -22,6 +22,21 @@ htmlcov/
 *.pem
 *.p12
 *.pfx
+*.jks
+*.kdbx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials.json
+credentials.*.json
+*service-account*.json
+secrets.json
+secrets.yaml
+secrets.yml
+token.json
+.pypirc
+.npmrc
 .mmx/
 
 # Runtime & scratch artifacts
@@ -33,6 +48,8 @@ htmlcov/
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite3
 
 # Node / optional tooling
 node_modules/

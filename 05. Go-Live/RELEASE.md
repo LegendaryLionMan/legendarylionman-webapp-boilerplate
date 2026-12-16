@@ -28,6 +28,7 @@ Do this once, right after creating the repository on GitHub (it works from a pho
   python -m pytest tests/ -q
   python tools/qa_capture.py
   python tools/security_audit.py
+  python tools/security_gate.py --profile webapp --offline --fail-on high
   ```
 - [ ] Visually inspect `04. Documentation/header-banner.png` and `qa_screenshots/*.png` if branding or UI changed.
 
