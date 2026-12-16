@@ -6,11 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.7] - 2026-12-16
+
 ### Changed
 - Synced `tools/security_gate.py` with StopWatch boilerplate `v1.7.2`: tightened `EXTERNAL_URL_ATTR_RE` to match `<script>`/`<link>` external CDN loads (avoiding false positives on plain `<a href="https://...">` links) and renamed `*_SECRET_GITIGNORE` constants to `*_REQUIRED_IGNORES`.
 
 ### Upgrade notes for derived projects
 - Automatic via `boilerplate_upgrade.py upgrade --apply`: updates `tools/security_gate.py` cleanly.
+
+### Pull requests
+- chore(security): sync security_gate.py with StopWatch v1.7.2 (#22)
 
 ## [v1.1.6] - 2026-12-16
 
