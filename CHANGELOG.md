@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.6] - 2026-12-16
+
 ### Added
 - **Blocking Release Security Gate, Credentials Check & `.gitignore` Verification (`tools/security_gate.py`, `.github/workflows/security-scan.yml`)**: Blocks Critical/High findings on every release (`release.yml` `security-gate` job), verifies credential filename & literal secret safety, verifies mandatory `.gitignore` secret/runtime patterns and absence of tracked ignored files (`git ls-files -i -c --exclude-standard`), supports time-boxed `.security-ignore.json` waivers, and publishes `SECURITY-REPORT-<tag>.md`, a CycloneDX 1.5 SBOM (`sbom-<tag>.cdx.json`), and SLSA provenance attestation (`actions/attest-build-provenance`).
 - **Opt-In Dependency Check & License Policy (`tools/deps_check.py`, `tools/deps-policy.json`, `.github/workflows/deps-check.yml`, `.github/workflows/dependency-review.yml`)**: Report-only weekly dependency & license health report by default (`"auto_pr": false`, Dependabot `open-pull-requests-limit: 0`, 5-day cooldown); repositories can opt into grouped safe-update PRs via `tools/deps-policy.json`, `DEPS_AUTO_PR=true`, or manual `open_pr=true`.
@@ -15,6 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Upgrade notes for derived projects
 - Automatic via `boilerplate_upgrade.py upgrade --apply`: installs `tools/security_gate.py`, `tools/deps_check.py`, `.github/workflows/{security-scan,deps-check,dependency-review}.yml`, `.github/dependabot.yml`, `tests/test_security_gate.py`, `tests/test_deps_check.py`, and synced `security-and-deps` skill, and merges hardened `.gitignore`, `ci.yml`, `release.yml`, and `tests/test_project_hygiene.py`.
 - Add `tools/deps-policy.json` (`"auto_pr": false`) and run `python tools/boilerplate_upgrade.py security-sync --repo OWNER/NAME` to enable GitHub Dependabot alerts, secret scanning, push protection, and CodeQL.
+
+### Pull requests
+- feat: blocking release security gate, opt-in deps check & fleet security center (#20)
 
 ## [v1.1.5] - 2026-12-12
 
