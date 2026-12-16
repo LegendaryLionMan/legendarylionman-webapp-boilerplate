@@ -297,13 +297,12 @@ def _check_credentials(root: Path) -> list[dict[str, Any]]:
                 ))
             m_assign = CREDENTIAL_ASSIGN_RE.search(line)
             if m_assign:
-                val = m_assign.group(3)
-                if not _is_placeholder(val):
+                if not _is_placeholder(m_assign.group(3)):
                     findings.append(_make_finding(
                         "credentials.hardcoded_assignment",
                         "critical",
                         rel,
-                        f"Literal secret assignment for `{m_assign.group(1)}` ([redacted]).",
+                        "Potential hardcoded credential assignment detected ([redacted]).",
                         line=lineno,
                         remediation="Load credential at runtime from env/NVS/vault instead of committing a literal value.",
                     ))
@@ -316,10 +315,10 @@ def _check_credentials(root: Path) -> list[dict[str, Any]]:
             if proc.returncode == 1 and proc.stdout.strip().startswith("["):
                 for leak in json.loads(proc.stdout):
                     findings.append(_make_finding(
-                        f"credentials.gitleaks.{leak.get('RuleID', 'secret')}",
+                        "credentials.gitleaks",
                         "critical",
                         str(leak.get("File", "")),
-                        f"gitleaks detected {leak.get('Description', 'secret')} ([redacted]).",
+                        "gitleaks detected a potential credential ([redacted]).",
                         line=int(leak["StartLine"]) if leak.get("StartLine") else None,
                         remediation="Remove and rotate the exposed credential.",
                     ))
@@ -380,17 +379,17 @@ def _check_gitignore(root: Path, profile: str) -> tuple[list[dict[str, Any]], di
         return findings, summary
 
     lines = gi_path.read_text(encoding="utf-8", errors="ignore").splitlines()
-    secret_reqs = COMMON_SECRET_GITIGNORE + (WEBAPP_SECRET_GITIGNORE if profile == "webapp" else STOPWATCH_SECRET_GITIGNORE)
+    mandatory_ignore_rules = COMMON_SECRET_GITIGNORE + (WEBAPP_SECRET_GITIGNORE if profile == "webapp" else STOPWATCH_SECRET_GITIGNORE)
     runtime_reqs = COMMON_RUNTIME_GITIGNORE + (WEBAPP_RUNTIME_GITIGNORE if profile == "webapp" else STOPWATCH_RUNTIME_GITIGNORE)
 
-    for pat, sample in secret_reqs:
+    for pat, sample in mandatory_ignore_rules:
         if not _is_git_ignored(root, lines, pat, sample):
             summary["missing_secret_patterns"].append(pat)
             findings.append(_make_finding(
                 "gitignore.missing_secret_pattern",
                 "high",
                 ".gitignore",
-                f"`.gitignore` does not ignore mandatory secret/credential pattern `{pat}` (probe `{sample}`).",
+                f"`.gitignore` does not ignore mandatory rule `{pat}` (probe `{sample}`).",
                 remediation=f"Add `{pat}` to `.gitignore` before releasing.",
             ))
 
@@ -1024,7 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
         for f in result["findings"]:
             if SEVERITY_RANK[f["severity"]] <= SEVERITY_RANK[args.fail_on]:
                 loc = f"{f['path']}:{f['line']}" if f.get("line") else f["path"]
-                print(f"  [{f['severity'].upper()}] {f['rule']} ({loc}): {f['message']}")
+                print(f"  [{f['severity'].upper()}] {f['rule']} ({loc})")
         return 1
     return 0
 

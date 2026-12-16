@@ -66,6 +66,8 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: python tools/auto_release.py check-tag "$TAG"
+      - name: Run offline security, credentials & .gitignore gate on tagged commit
+        run: python tools/security_gate.py --profile webapp --offline --fail-on high
       - name: Test the tagged commit
         run: |
           pip install -e ".[dev]"
@@ -85,7 +87,6 @@ jobs:
     with:
       profile: webapp
       fail_on: high
-      ref: refs/tags/${{ needs.verify.outputs.tag }}
       upload_sbom: true
 
   publish:
