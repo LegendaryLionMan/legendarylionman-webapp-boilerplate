@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.11] - 2026-12-17
+
 ### Fixed
 
 - The documentation checker now validates Markdown, diagrams, offline HTML and prose when a parent folder is named `.tmp`, `dist` or another excluded name.
@@ -14,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Upgrade notes for derived projects
 
 - Take the checker and regression test together. Run `python tools/check_documentation.py` from the project root. Review any previously hidden issues. Project-local output stays excluded.
+
+### Pull requests
+- Check documentation in nested projects and linked worktrees (#34)
 
 ## [v1.1.10] - 2026-12-17
 
