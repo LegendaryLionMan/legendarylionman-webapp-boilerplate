@@ -59,6 +59,14 @@ Patterns use POSIX paths: exact paths, `prefix/**`, and globs.
 
 ## 3. How an Upgrade Is Applied
 
+```mermaid
+flowchart LR
+    Ver["version\ncompare lineage"] --> Check["upgrade --check\nread CHANGELOG notes"]
+    Check --> Plan["upgrade --plan\nclassify tiers"]
+    Plan --> Apply["upgrade --apply\n3-way merge on branch"]
+    Apply --> Verify["verify locally & open PR"]
+```
+
 1. Upstream tags and `main` are fetched into `refs/boilerplate/tags/*` and `refs/boilerplate/main`, **never** into the project's own `refs/tags/*` — a sibling's own `v1.0.0` release cannot collide with the boilerplate's `v1.0.0`.
 2. The diff between the recorded revision (or version tag) and the target tag is grouped by the target's manifest.
 3. Each `managed` / `merge` file is merged on its own with `git merge-file`: the base and new upstream versions are first renamed exactly as `tools/bootstrap.py` renamed the project (`src/webapp_starter/` → `src/<package>/`, `webapp_starter` → `<package>`, `WEBAPP_STARTER` → `<PACKAGE>`, `webapp-starter` → `<slug>`, `WebApp Starter` → `<name>`, upstream repo → project repo).

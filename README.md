@@ -70,27 +70,43 @@ Then, once on GitHub, protect the default branch and add the **`RELEASE_TOKEN`**
 
 ### 2. Develop, Bundle & Verify Locally
 
+Commands below are grouped by safety scope (see [`04. Documentation/WRITING-GUIDE.md`](04.%20Documentation/WRITING-GUIDE.md)):
+
+**Read-only local checks** (safe to run anytime; inspect files without modifying app artifacts):
+
 ```powershell
-# Inspect current 00-05 project lifecycle stage & focus
 python -m webapp_starter.cli status
-
-# Check environment, portable paths, site/ health & optional MiniMax mmx 1.0.31+
-python -m webapp_starter.cli doctor
-
-# Start the local-first dev server (strictly bound to 127.0.0.1:8765)
-python -m webapp_starter.cli serve --port 8765
-
-# Export a 100% autonomous single-file offline HTML bundle to dist/
-python -m webapp_starter.cli build
-
-# Run full automated verification (unit + hygiene + Playwright E2E + QA captures + secret audit)
+python -m webapp_starter.cli doctor --strict
+python tools/check_documentation.py
 python -m pytest tests/ -q
-python tools/qa_capture.py
 python tools/security_audit.py
+```
 
-# Re-render the PWA icons in site/icons/ after changing the brand mark
+**Local build & asset generators** (write output only inside `dist/`, `qa_screenshots/`, or `site/icons/`):
+
+```powershell
+python -m webapp_starter.cli build
+python tools/qa_capture.py
 python tools/render_icons.py
 ```
+
+**Local loopback preview server (`127.0.0.1`)** (serves `site/` locally without exposing your LAN):
+
+```powershell
+python -m webapp_starter.cli serve --port 8765
+```
+
+```mermaid
+flowchart LR
+    Site["site/ (HTML, CSS, JS, PWA)"] -->|"cli build"| Dist["dist/<slug>-standalone.html (Zero CDN, Offline)"]
+    Site -->|"cli serve (127.0.0.1)"| Loop["Local Loopback Preview"]
+    Site -->|"HTTPS host (Pages)"| PWA["Deployed PWA (SW + Manifest)"]
+```
+
+**Written equivalent (`site/` delivery modes):**
+- **Standalone offline bundle (`cli build`)**: Inlines `styles.css`, `app.js`, and local images into one `dist/<slug>-standalone.html` file with zero external CDNs, while stripping `PWA-BEGIN`/`PWA-END` blocks.
+- **Loopback preview (`cli serve`)**: Serves `site/` strictly on `127.0.0.1` for local interactive testing.
+- **Deployed PWA (`site/` over HTTPS)**: Serves `manifest.webmanifest`, `sw.js`, and `icons/` so users can install the app and reopen it offline.
 
 ---
 
@@ -178,12 +194,18 @@ Projects created before lineage tracking record a baseline with `python tools/bo
 
 ## Global Harness-Level Rules
 
-Apply your core project standards (template-first kickoff, multi-agent tidy repo hygiene, Mobile/Tablet/Desktop UX, optional MiniMax `mmx 1.0.31+` policy, verification loop, doc-sync, and SemVer release gates) across **all** AI harnesses on any machine with one non-destructive command:
+Apply your core project standards (template-first kickoff, multi-agent tidy repo hygiene, Mobile/Tablet/Desktop UX, optional MiniMax `mmx 1.0.31+` policy, clear docs, verification loop, doc-sync, and SemVer release gates) across **all** AI harnesses on any machine with one non-destructive command.
+
+> [!WARNING]
+> Always run `--dry-run` before installing so you can verify which user-home harness config files will change.
 
 ```powershell
-python tools/install_harness_rules.py --dry-run   # Preview targets
-python tools/install_harness_rules.py             # Install delimited rules block
-python tools/install_harness_rules.py --check     # Verify parity
+# Read-only preview (changes nothing on disk)
+python tools/install_harness_rules.py --dry-run
+python tools/install_harness_rules.py --check
+
+# Write delimited rules blocks to local harness config files
+python tools/install_harness_rules.py
 ```
 
 Updates `~/.gemini/GEMINI.md` (Antigravity / Gemini), `~/.claude/CLAUDE.md` (Claude Code), `~/.codex/AGENTS.md` (Codex), `~/.config/opencode/AGENTS.md` (OpenCode), and `~/.kilocode/rules/legendarylionman-standards.md` (Kilo Code) without overwriting existing personal notes (pass `--include-hermes` to opt into `~/.hermes/SOUL.md`).

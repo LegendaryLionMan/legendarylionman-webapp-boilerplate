@@ -64,6 +64,11 @@ jobs:
           python tools/boilerplate_upgrade.py registry --check
       - name: Run unit, hygiene, upgrade & bootstrap tests
         run: python -m pytest tests/ -q -m "not browser"
+      - name: Run documentation checks (blocking + advisory summary)
+        shell: bash
+        run: |
+          python tools/check_documentation.py
+          python tools/check_documentation.py --advisory >> "$GITHUB_STEP_SUMMARY"
       - name: Run secret & hardcoded-path security audit
         run: python tools/security_audit.py
       - name: Run offline release security, credentials & .gitignore gate
@@ -160,6 +165,7 @@ jobs:
           ${{ matrix.slug }} doctor > /dev/null  # the console script
           python tools/boilerplate_upgrade.py version --offline
           python tools/boilerplate_upgrade.py registry --check
+          python tools/check_documentation.py
           python tools/security_audit.py
           python tools/security_gate.py --profile webapp --offline --fail-on high
       - name: Full test suite of the generated app (unit + browser)

@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Clear Writing, Accessible Visuals & Automated Doc Checks (`TPL-007–009`)**:
+  - Added [`04. Documentation/WRITING-GUIDE.md`](04.%20Documentation/WRITING-GUIDE.md), [`04. Documentation/VISUAL-GUIDE.md`](04.%20Documentation/VISUAL-GUIDE.md), [`04. Documentation/GLOSSARY.md`](04.%20Documentation/GLOSSARY.md), and reserved project-owned `04. Documentation/GLOSSARY-LOCAL.md` in `tools/boilerplate-manifest.json`.
+  - Added [`tools/check_documentation.py`](tools/check_documentation.py) and [`tests/test_documentation.py`](tests/test_documentation.py): deterministic blocking checks for broken local links/anchors, missing `<img>` / `<svg>` / Mermaid text equivalents, and external assets in offline `site/*.html`, plus `--advisory` readability hints wired into CI (`verify` and `generated` jobs).
+- **Global Harness Standards Rule 8 (`04. Documentation/HARNESS-RULES.md`)**: Promoted universal condition-first writing, warning-before-action placement, separated command safety tiers, accessible visuals with text equivalents, and deterministic vs. advisory documentation checks across harnesses (with zero hardware-specific details).
+
+### Changed
+- **Documentation & Diagrams (`README.md`, `04. Documentation/USER_MANUAL.md`, `TECHNICAL.md`, `BOILERPLATE-UPGRADES.md`, `05. Go-Live/RELEASE.md`, `AGENTS.md`, `04. Documentation/STRUCTURE-POLICY.md`, `maintain-project-docs`)**: Separated Read-Only Local Checks, Local Build/Generators, Local Loopback Server (`127.0.0.1`), and Remote/Global commands; placed warnings before live API/harness mutations; and added Mermaid flow diagrams paired with written equivalents.
+
+### Upgrade notes for derived projects
+- Automatic via `python tools/boilerplate_upgrade.py upgrade --apply`: installs `tools/check_documentation.py`, `tests/test_documentation.py`, and `04. Documentation/{WRITING-GUIDE,VISUAL-GUIDE,GLOSSARY,HARNESS-RULES,STRUCTURE-POLICY}.md`, syncs `maintain-project-docs` skills, and updates `AGENTS.md`, `.github/workflows/ci.yml`, `05. Go-Live/RELEASE.md`, and `tests/test_project_hygiene.py`.
+- Derived project `README.md`, `04. Documentation/USER_MANUAL.md`, `04. Documentation/TECHNICAL.md`, `site/`, and optional `04. Documentation/GLOSSARY-LOCAL.md` remain `project_owned` and untouched. Run `python tools/check_documentation.py` after merging to catch any broken links, missing image `alt` text, or missing diagram text equivalents in project-owned docs.
+
 ## [v1.1.8] - 2026-12-17
 
 ### Fixed

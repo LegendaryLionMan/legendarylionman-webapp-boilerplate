@@ -4,7 +4,10 @@ Set up a new repository once with section 0; after that, every merged pull reque
 
 ## 0. One-Time GitHub Setup (New Repository)
 
-Do this once, right after creating the repository on GitHub (it works from a phone browser too). An AI harness cannot do it for you: tokens and secrets are entered by the owner only — never paste a token into a chat, an issue or a file.
+> [!WARNING]
+> Only the repository owner should create or enter `RELEASE_TOKEN` on GitHub. Never paste tokens into chats, issues, or tracked files.
+
+Do this once, right after creating the repository on GitHub (it works from a phone browser too).
 
 1. **Protect the default branch** — Settings → Branches → *Add branch protection rule* for `main` (or `master`): *Require a pull request before merging* (0 approvals), *Require status checks to pass* with *Require branches to be up to date*, the CI job names as required checks (here: `verify (ubuntu-latest, py3.11)`, `verify (ubuntu-latest, py3.13)`, `verify (windows-latest, py3.13)`, `browser E2E (Playwright, Chromium)`; in the boilerplate itself also `generated app (studio, py3.13)` and `generated app (plain without MiniMax, py3.11)`), and *Do not allow bypassing the above settings*.
 2. **Give the release workflow the owner's token** — one fine-grained personal access token serves all of the owner's repositories:
@@ -33,6 +36,15 @@ Do this once, right after creating the repository on GitHub (it works from a pho
 - [ ] Visually inspect `04. Documentation/header-banner.png` and `qa_screenshots/*.png` if branding or UI changed.
 
 ## 2. Release on Merge
+
+```mermaid
+flowchart LR
+    PR["Merge feature PR to main"] --> Auto["auto-release.yml\nbump files & CHANGELOG"]
+    Auto --> RelPR["release/vX.Y.Z PR\nrequired CI checks"]
+    RelPR --> Tag["Tag vX.Y.Z on merge SHA"]
+    Tag --> Gate["release.yml\nverify + security-gate (SHA bound)"]
+    Gate --> Pub["Publish GitHub Release\nbundle + SBOM + attestation"]
+```
 
 Every pull request merged into the default branch publishes a release: fewer than 5 pull requests in the release → patch (`v1.4.2` → `v1.4.3`), 5 or more → minor (`v1.4.3` → `v1.5.0`); the major number changes only with the owner's approval (Actions → *Release on merge* → Run workflow → `bump: major`).
 

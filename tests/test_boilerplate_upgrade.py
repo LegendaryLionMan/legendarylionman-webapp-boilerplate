@@ -606,3 +606,88 @@ def test_verify_finds_a_post_tag_commit_and_prefers_the_oldest_match(repos):
     missing = bu.verify_baseline(derived, remote_url=url)
     assert missing["matched_revision"] is None
     assert missing["closest"]["differing"] == ["tools/post_tag.py"]
+
+
+def test_upgrade_installs_doc_guides_preserves_glossary_local_and_is_idempotent(tmp_path: Path):
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    _git(upstream, "init", "-q")
+    manifest_v1 = {
+        "schema_version": 1,
+        "boilerplate_repo": UPSTREAM,
+        "managed": ["tools/boilerplate-manifest.json"],
+        "merge": [],
+        "project_owned": [
+            "README.md",
+            "CHANGELOG.md",
+            "project-status.json",
+            "04. Documentation/USER_MANUAL.md",
+            "04. Documentation/GLOSSARY-LOCAL.md",
+        ],
+        "upstream_reference": ["tools/boilerplate-manifest.json"],
+    }
+    _write(upstream, {
+        "project-status.json": json.dumps({"name": "WebApp Starter", "kind": "template", "stage": "04", "focus": "x"}),
+        "tools/boilerplate-manifest.json": json.dumps(manifest_v1, indent=2),
+        "README.md": "# WebApp Starter\n",
+        "CHANGELOG.md": "# Changelog\n\n## [v1.0.0] - 2026-12-01\n\n### Added\n- Base.\n",
+        "04. Documentation/USER_MANUAL.md": "# Upstream Manual\n",
+    })
+    v1 = _commit(upstream, "v1.0.0", tag="v1.0.0")
+
+    derived = tmp_path / "derived"
+    derived.mkdir()
+    _git(derived, "init", "-q")
+    _write(derived, {
+        "project-status.json": json.dumps({
+            "name": "Aura Studio",
+            "slug": "aura-studio",
+            "kind": "project",
+            "stage": "02",
+            "focus": "docs",
+            "github": {"repository": "TestOrg/aura-studio"},
+            "boilerplate": {"repo": UPSTREAM, "version": "1.0.0", "revision": v1, "synced_at": "2026-12-01"},
+        }, indent=2),
+        "tools/boilerplate-manifest.json": json.dumps(manifest_v1, indent=2),
+        "README.md": "# Aura Studio Custom README\n",
+        "CHANGELOG.md": "# Changelog\n\n## [v0.1.0] - 2026-12-05\n- Init.\n",
+        "04. Documentation/USER_MANUAL.md": "# Aura Studio Local Manual\n",
+        "04. Documentation/GLOSSARY-LOCAL.md": "# Local Terms\n\nCustom project glossary.\n",
+    })
+    _commit(derived, "derived init", tag="v0.1.0")
+
+    manifest_v2 = {
+        **manifest_v1,
+        "managed": [
+            "tools/boilerplate-manifest.json",
+            "tools/check_documentation.py",
+            "04. Documentation/WRITING-GUIDE.md",
+            "04. Documentation/GLOSSARY.md",
+        ],
+    }
+    _write(upstream, {
+        "tools/boilerplate-manifest.json": json.dumps(manifest_v2, indent=2),
+        "tools/check_documentation.py": "CHECK_VERSION = 1\n",
+        "04. Documentation/WRITING-GUIDE.md": "# Technical Writing Guide\n",
+        "04. Documentation/GLOSSARY.md": "# Canonical Glossary\n",
+        "04. Documentation/USER_MANUAL.md": "# New Upstream Manual\n",
+        "CHANGELOG.md": (
+            "# Changelog\n\n## [v1.1.0] - 2026-12-17\n\n### Added\n- Docs checker.\n\n"
+            "### Upgrade notes for derived projects\n- Run check_documentation.py.\n\n"
+            "## [v1.0.0] - 2026-12-01\n\n### Added\n- Base.\n"
+        ),
+    })
+    _commit(upstream, "v1.1.0", tag="v1.1.0")
+
+    first = bu.upgrade_apply(derived, remote_url=upstream.as_posix())
+    assert first["conflict"] == []
+    assert (derived / "tools" / "check_documentation.py").is_file()
+    assert (derived / "04. Documentation" / "WRITING-GUIDE.md").is_file()
+    assert (derived / "04. Documentation" / "GLOSSARY.md").is_file()
+    assert (derived / "04. Documentation" / "GLOSSARY-LOCAL.md").read_text(encoding="utf-8") == "# Local Terms\n\nCustom project glossary.\n"
+    assert (derived / "README.md").read_text(encoding="utf-8") == "# Aura Studio Custom README\n"
+    assert (derived / "04. Documentation" / "USER_MANUAL.md").read_text(encoding="utf-8") == "# Aura Studio Local Manual\n"
+    _commit(derived, "apply v1.1.0")
+
+    second = bu.upgrade_apply(derived, remote_url=upstream.as_posix())
+    assert second["applied"] == [] and second["conflict"] == []
