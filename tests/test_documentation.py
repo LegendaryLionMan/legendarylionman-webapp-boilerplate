@@ -59,7 +59,8 @@ def test_html_surfaces_check_alt_svg_and_external_cdn(tmp_path: Path):
     assert any("<img> is missing non-empty alt text" in err for err in errors)
     assert any("missing referenced local file missing.png" in err for err in errors)
     assert any("<svg> needs aria-label" in err for err in errors)
-    assert not any("github.com" in err for err in errors)
+    assert len(errors) == 5
+    assert not any("example/repo" in err for err in errors)
 
 
 def test_html_svg_hidden_ancestor_passes(tmp_path: Path):
