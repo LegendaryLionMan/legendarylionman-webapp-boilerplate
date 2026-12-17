@@ -6,11 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.1.10] - 2026-12-17
+
 ### Fixed
 - **Documentation Check on Fresh Checkouts Without `dist/` (`tools/check_documentation.py`, `tests/test_documentation.py`)**: Ignored missing target paths pointing into gitignored generated folders (`dist/`, `.tmp/`) in `check_markdown_links()` so `release.yml` (`Test the tagged commit`) and clean clones pass before `cli build` creates `dist/`.
 
 ### Upgrade notes for derived projects
 - Automatic via `python tools/boilerplate_upgrade.py upgrade --apply`: updates `tools/check_documentation.py` and `tests/test_documentation.py` cleanly.
+
+### Pull requests
+- fix(docs): allow links to gitignored dist output before cli build (#32)
 
 ## [v1.1.9] - 2026-12-17
 
