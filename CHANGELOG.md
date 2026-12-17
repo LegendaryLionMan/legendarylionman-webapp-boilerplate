@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **Auto-release pending detection & lease pushes (`tools/auto_release.py`, `.github/workflows/auto-release.yml`)**: Scan `--first-parent` history via `pending_release_info()` so interrupted releases remain recoverable after newer merges, verify commit authorship and `--force-with-lease` before updating `release/*` branches, scope closed PR cleanup to `isCrossRepository == false`, and replan cleanly on `BEHIND`/`DIRTY`.
+- **Release & Security Gate SHA binding (`.github/workflows/release.yml`, `.github/workflows/security-scan.yml`)**: Verify `github.sha` matches the resolved tag commit (rejecting mismatched branch dispatches), pass `commit_sha` out of `security-scan.yml` with `persist-credentials: false`, and require `needs.security-gate.outputs.commit_sha == needs.verify.outputs.sha` before `publish`.
+- **CycloneDX 1.5 SBOM provenance & validation (`tools/security_gate.py`)**: Resolve real release/package version (`--release-version` -> `pyproject.toml` -> `tools/branding.json` -> `project-status.json`), record commit SHA and component `scope`/`layer` metadata, and enforce `validate_cyclonedx_sbom()` via `--validate-sbom`.
+- **Dependency checker fail-closed guards (`tools/deps_check.py`, `.github/workflows/deps-check.yml`)**: Fail closed on missing release age (`age is None`), skip prereleases (`_is_prerelease()`), guard empty PyPI license strings, restrict `safe_candidates` to supported pinned targets (`==` in `pyproject.toml` with automated edits), and guard `chore/deps-update` pushes with bot authorship checks and `--force-with-lease`.
+
+### Upgrade notes for derived projects
+- Automatic via `python tools/boilerplate_upgrade.py upgrade --apply`: updates `tools/auto_release.py`, `tools/security_gate.py`, `tools/deps_check.py`, `.github/workflows/{auto-release,deps-check,release,security-scan}.yml`, and the matching unit tests.
+
 ## [v1.1.7] - 2026-12-16
 
 ### Changed

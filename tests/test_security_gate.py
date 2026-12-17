@@ -75,13 +75,25 @@ def test_security_waivers_respect_expiration_dates(tmp_path: Path):
     assert any(f["rule"] == "expired_security_waiver" for f in expired["findings"])
 
 
-def test_sbom_exports_cyclonedx_components():
-    sbom = sg.generate_sbom(REPO_ROOT, "webapp")
+def test_sbom_exports_cyclonedx_components_and_validates_version():
+    sbom = sg.generate_sbom(REPO_ROOT, "webapp", commit_sha="abc1234def")
     assert sbom["bomFormat"] == "CycloneDX"
     assert sbom["specVersion"] == "1.5"
-    names = {c["name"] for c in sbom["components"]}
-    assert "pytest" in names
+    comp = sbom["metadata"]["component"]
+    assert comp["version"] != "0.0.0"
+    assert any(p["name"] == "webapp:commit_sha" and p["value"] == "abc1234def" for p in comp["properties"])
+    assert sg.validate_cyclonedx_sbom(sbom) == []
+    names = {c["name"]: c for c in sbom["components"]}
+    assert "pytest" in names and names["pytest"]["scope"] == "excluded"
     assert "actions/checkout" in names
+
+    tagged = sg.generate_sbom(REPO_ROOT, "webapp", release_version="v9.8.7", commit_sha="deadbeef")
+    assert tagged["metadata"]["component"]["version"] == "9.8.7"
+    assert sg.validate_cyclonedx_sbom(tagged, expected_version="v9.8.7") == []
+    assert sg.validate_cyclonedx_sbom(tagged, expected_version="v9.8.8")
+
+    rc = sg.main(["--profile", "webapp", "--offline", "--validate-sbom", "--release-version", "v1.1.7"])
+    assert rc == 0
 
 
 def test_external_cdn_check_ignores_anchor_links_but_flags_scripts_and_stylesheets(tmp_path: Path):
