@@ -15,6 +15,7 @@ from webapp_starter import __version__  # noqa: E402
 
 ALLOWED_ROOT_FILES = {
     ".editorconfig",
+    ".git",  # Linked worktrees store the Git directory pointer in a file.
     ".gitattributes",
     ".gitignore",
     ".security-ignore.json",

@@ -66,4 +66,9 @@ Keep credentials, `.env` values, and raw logs out of Git. Keep project findings 
 
 ## Debug sessions
 
-*(No debug sessions logged yet.)*
+### 2026-12-17 · Nested checkout verification (TPL-009)
+
+At `d8e022d`, a parent `.tmp` directory suppressed link, diagram, HTML and prose checks. A broken link produced zero errors.
+After limiting exclusions to project-relative paths, `python -m pytest tests/test_documentation.py -q` passed seven tests on Windows.
+Keep the nested checkout fixture when extending the excluded directories.
+The full suite also rejected the linked worktree's `.git` file. Root hygiene now recognizes both Git metadata layouts.

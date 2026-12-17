@@ -16,6 +16,24 @@ def test_repo_documentation_check_passes():
     assert doc_check.check_repo(REPO_ROOT) == []
 
 
+def test_exclusions_only_apply_below_the_project_root(tmp_path: Path):
+    root = tmp_path / ".tmp" / "generated"
+    (root / "site").mkdir(parents=True)
+    (root / "dist").mkdir()
+    (root / "dist" / "ignore.md").write_text("[ignored](ignored.txt)", encoding="utf-8")
+    (root / "site" / "index.html").write_text('<img src="missing.png">', encoding="utf-8")
+    (root / "GUIDE.md").write_text(
+        "[broken](broken.md)\n\n1. " + "word " * 25 + "end.\n\n"
+        "## Diagram\n\n```mermaid\nflowchart LR\n  A --> B\n```\n",
+        encoding="utf-8",
+    )
+    errors = doc_check.check_markdown_links(root)
+    assert len(errors) == 1 and "broken.md" in errors[0]
+    assert len(doc_check.check_mermaid_equivalents(root)) == 1
+    assert doc_check.check_html_surfaces(root)
+    assert doc_check.advisory_suggestions(root)
+
+
 def test_broken_relative_link_and_missing_anchor_fail(tmp_path: Path):
     (tmp_path / "GUIDE.md").write_text("# Target Title\n\nBody.\n", encoding="utf-8")
     (tmp_path / "README.md").write_text(

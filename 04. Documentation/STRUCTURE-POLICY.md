@@ -65,6 +65,8 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
    - Before ending a turn or handing work to another model/harness:
      - Check `git status` — zero stray untracked clutter, `.log`, `.bak`, or `.tmp` files.
      - Run `python -m pytest tests/ -q`, `python tools/check_documentation.py`, and `python tools/security_audit.py`.
+     - Skip scratch folders inside the checked project. Keep the checks active when an ancestor has the same name.
+     - Keep Git metadata intact. A linked worktree uses a `.git` file in place of a `.git` directory.
      - Sync docs, glossary terms, & `CHANGELOG.md` in the same commit cycle.
 
 ---

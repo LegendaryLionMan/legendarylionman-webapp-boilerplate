@@ -75,6 +75,7 @@ Full steps, including the phone-browser route and what happens when the token ex
 # Read-only local checks
 python -m webapp_starter.cli status
 python -m webapp_starter.cli doctor --strict
+# Check this project even if its parent is named .tmp or dist.
 python tools/check_documentation.py
 
 # Update active lifecycle stage or focus in project-status.json

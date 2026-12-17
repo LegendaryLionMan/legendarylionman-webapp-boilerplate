@@ -58,7 +58,10 @@ python tools/install_harness_rules.py --check
 
 ## 4. Verify the New Project
 
+Run the documentation check from the generated app root, including when testing inside a scratch directory.
+
 ```powershell
+python tools/check_documentation.py
 python -m <pkg>.cli status
 python -m <pkg>.cli doctor
 python -m <pkg>.cli build

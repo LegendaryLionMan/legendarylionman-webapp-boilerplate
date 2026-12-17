@@ -167,7 +167,7 @@ def check_markdown_links(root: Path) -> list[str]:
     errors: list[str] = []
 
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts):
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts):
             continue
         rel_md = md.relative_to(root).as_posix()
         in_fence = False
@@ -226,7 +226,7 @@ def check_mermaid_equivalents(root: Path) -> list[str]:
     root = Path(root).resolve()
     errors: list[str] = []
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts):
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts):
             continue
         lines = md.read_text(encoding="utf-8", errors="replace").splitlines()
         in_mermaid = False
@@ -275,7 +275,7 @@ def check_html_surfaces(root: Path) -> list[str]:
 
     errors: list[str] = []
     for html_path in sorted(site_dir.rglob("*.html")):
-        if any(part in SKIP_DIRS for part in html_path.parts):
+        if any(part in SKIP_DIRS for part in html_path.relative_to(root).parts):
             continue
         inspector = _HtmlInspector()
         inspector.feed(html_path.read_text(encoding="utf-8", errors="replace"))
@@ -325,7 +325,7 @@ def advisory_suggestions(root: Path = REPO_ROOT) -> list[dict[str, Any]]:
     suggestions: list[dict[str, Any]] = []
 
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts) or md.name in ADVISORY_SKIP_FILES:
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts) or md.name in ADVISORY_SKIP_FILES:
             continue
         rel = md.relative_to(root).as_posix()
         lines = md.read_text(encoding="utf-8", errors="replace").splitlines()
