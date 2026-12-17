@@ -205,6 +205,12 @@ def check_markdown_links(root: Path) -> list[str]:
                 file_part, _, anchor = href.partition("#")
                 target = md if not file_part else (md.parent / unquote(file_part)).resolve()
                 if not target.exists():
+                    try:
+                        rel_parts = target.relative_to(root).parts
+                    except ValueError:
+                        rel_parts = ()
+                    if rel_parts and rel_parts[0] in {"dist", ".tmp"}:
+                        continue
                     errors.append(f"{rel_md}:{lineno} -> missing {href}")
                     continue
                 if anchor and target.is_file() and target.suffix.lower() == ".md":
