@@ -25,7 +25,7 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
 ├── 01. Planning/                   # PLAN.md (milestones & decisions), IDEAS.md & PROJECT-REVIEW.md (sibling review)
 ├── 02. Implementation/             # README.md (source map) & MODULES.md (core + optional mmx)
 ├── 03. Testing/                    # TESTING.md (evidence matrix) & BUG_REPORT.md (debug log)
-├── 04. Documentation/              # TECHNICAL.md, USER_MANUAL.md, STRUCTURE-POLICY.md, HARNESS-RULES.md, SKILLS.md, BOILERPLATE-UPGRADES.md, PROJECTS.md, header-banner.png
+├── 04. Documentation/              # TECHNICAL.md, USER_MANUAL.md, WRITING-GUIDE.md, VISUAL-GUIDE.md, GLOSSARY.md (+ optional GLOSSARY-LOCAL.md), STRUCTURE-POLICY.md, HARNESS-RULES.md, SKILLS.md, BOILERPLATE-UPGRADES.md, PROJECTS.md, header-banner.png
 ├── 05. Go-Live/                    # RELEASE.md (SemVer release & publishing checklist)
 │
 ├── .agents/skills/<name>/SKILL.md  # Auto-discovered by Antigravity (local & cloud)
@@ -42,7 +42,7 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
 │
 ├── src/<package>/                  # Production Python code (paths, bundler, cli, optional mmx)
 ├── site/                           # Zero-build frontend (index.html, styles.css, app.js, manifest.webmanifest, sw.js, icons/)
-├── tools/                          # Repo automation (bootstrap, branding, icons, qa, security, harness, boilerplate lineage & siblings)
+├── tools/                          # Repo automation (bootstrap, branding, icons, qa, check_documentation, security, harness, boilerplate lineage & siblings)
 ├── tests/                          # Automated pytest unit, hygiene & Playwright E2E suite
 ├── qa_screenshots/                 # Deterministic Playwright captures referenced in README.md
 └── dist/                           # (gitignored) Generated standalone offline HTML builds
@@ -64,8 +64,8 @@ This policy keeps repositories organized when multiple humans, AI harnesses (Ant
 5. **Clean Multi-Agent Handoff**:
    - Before ending a turn or handing work to another model/harness:
      - Check `git status` — zero stray untracked clutter, `.log`, `.bak`, or `.tmp` files.
-     - Run `python -m pytest tests/ -q` and `python tools/security_audit.py`.
-     - Sync docs & `CHANGELOG.md` in the same commit cycle.
+     - Run `python -m pytest tests/ -q`, `python tools/check_documentation.py`, and `python tools/security_audit.py`.
+     - Sync docs, glossary terms, & `CHANGELOG.md` in the same commit cycle.
 
 ---
 

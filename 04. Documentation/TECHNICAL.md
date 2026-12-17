@@ -16,6 +16,10 @@ flowchart LR
     Tools["tools/\nbootstrap · render_branding\nqa_capture · security_audit\ninstall_harness_rules"] --> QA["04. Documentation/header-banner.png\nqa_screenshots/*.png"]
 ```
 
+**Written equivalent:**
+1. `src/webapp_starter/cli.py` reads repository paths from `paths.py`, optionally delegates AI commands to `mmx.py`, and bundles `site/` via `bundler.py` into `dist/<slug>-standalone.html`.
+2. `tools/` manages project bootstrap, header banner and icon rendering, Playwright QA screenshots, documentation checks, security gates, and global harness sync.
+
 ---
 
 ## 2. Python Core Modules (`src/webapp_starter/`)

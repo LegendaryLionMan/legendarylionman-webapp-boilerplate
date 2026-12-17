@@ -22,6 +22,7 @@ For a new app, replace the milestones above with small vertical slices that each
 | **Clean project bootstrap reset (`stage: "00"` & empty bug log)** | `tools/bootstrap.py` resets `project-status.json` and clears template findings below `<!-- project-bug-log -->` in `03. Testing/BUG_REPORT.md` so every new project begins cleanly. |
 | **Per-file renamed 3-way merge for upgrades** | Derived projects rename `src/webapp_starter` and its identifiers, so a plain `git apply --3way` of the upstream diff cannot find the files. Renaming base and new upstream versions first and merging each file with `git merge-file` lands fixes in the renamed package. Upstream tags go to `refs/boilerplate/tags/*` so project tags never clash. |
 | **Byte-identical `.agents/skills/` and `.github/skills/`** | Keeps Antigravity/Gemini, GitHub Copilot, Codex, OpenCode, and Kilo Code aligned on the exact same workflows, enforced automatically by `tests/test_project_hygiene.py`. |
+| **Deterministic doc gate + non-blocking prose advisory (`TPL-007–009`)** | `tools/check_documentation.py` blocks CI only on repeatable failures (broken local links/anchors, missing image/SVG/Mermaid text equivalents, external assets in offline HTML), while `--advisory` surfaces soft readability hints without false-positive CI failures. Domain-specific project terms live in project-owned `04. Documentation/GLOSSARY-LOCAL.md` alongside boilerplate-managed `GLOSSARY.md`. Revisit if stricter doc linters become zero-false-positive across derived apps. |
 
 ## Stage handoffs
 

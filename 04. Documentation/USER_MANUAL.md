@@ -64,26 +64,30 @@ Full steps, including the phone-browser route and what happens when the token ex
 
 ## 3. Running, Bundling & Customizing Branding
 
+| Mode | Command | Output / Scope |
+| :--- | :--- | :--- |
+| **Read-only local checks** | `cli status`, `cli doctor --strict`, `check_documentation.py`, `pytest`, `security_audit.py` | Inspects repo state without altering build artifacts or user files |
+| **Standalone offline bundle** | `python -m webapp_starter.cli build` | Single zero-CDN `dist/<slug>-standalone.html` file with PWA tags stripped |
+| **Loopback server (`127.0.0.1`)** | `python -m webapp_starter.cli serve --port 8765` | Local preview of `site/` bound strictly to `127.0.0.1` |
+| **Deployed PWA** | Deploy `site/` over HTTPS | Enables `manifest.webmanifest`, `sw.js`, and installable offline cache |
+
 ```powershell
-# Inspect or update active 00-05 lifecycle stage & focus
+# Read-only local checks
 python -m webapp_starter.cli status
-python -m webapp_starter.cli status --stage 02 --focus "Build primary workspace view"
-# A malformed or schema-invalid project-status.json is reported (exit 1) and never overwritten
-
-# Verify Python, paths, project-status.json, the manifest, icons, the service worker shell
-# and optional MiniMax mmx (installed vs supported 1.0.31+); --strict exits 1 on any failing check
 python -m webapp_starter.cli doctor --strict
+python tools/check_documentation.py
 
-# Run local dev server (strictly http://127.0.0.1:8765/)
-python -m webapp_starter.cli serve --port 8765
+# Update active lifecycle stage or focus in project-status.json
+python -m webapp_starter.cli status --stage 02 --focus "Build primary workspace view"
 
-# Build a 100% standalone offline HTML bundle in dist/ (fails loudly on anything it cannot inline)
+# Build a standalone offline bundle in dist/ (fails loudly on external URLs)
 python -m webapp_starter.cli build
 
-# Re-render 04. Documentation/header-banner.png after editing tools/branding.json
-python tools/render_branding.py
+# Start local loopback preview server (http://127.0.0.1:8765/)
+python -m webapp_starter.cli serve --port 8765
 
-# Re-render the PWA icons in site/icons/ after changing the brand mark in site/index.html
+# Re-render hero banner or PWA icons locally
+python tools/render_branding.py
 python tools/render_icons.py --accent "#f0c53c"
 ```
 
@@ -121,11 +125,17 @@ The inspector drawer (below 1200px) is modal while open: focus moves into it and
 
 ### Running a MiniMax Prompt Exactly as Typed
 
+> [!WARNING]
+> Always test with `--dry-run` first so you inspect exact arguments before spending API credits on a live request.
+
 The **MiniMax Command Preview** never puts your prompt inside a shell command. **Save prompt.txt** downloads exactly what you typed as UTF-8, and **Copy Command** copies a command that reads that file:
 
 ```powershell
+# Preview exact mmx arguments without calling the API
+python -m webapp_starter.cli mmx image --prompt-file prompt.txt --dry-run
+
+# Live request (spends API credits and writes asset.jpg)
 python -m webapp_starter.cli mmx image --prompt-file prompt.txt --out asset.jpg
-python -m webapp_starter.cli mmx image --prompt-file prompt.txt --dry-run   # shows the mmx arguments, spends nothing
 ```
 
 Quotes, apostrophes, line breaks, `%`, `^` and accents arrive unchanged in every shell. On Windows the npm `mmx.cmd` shim is bypassed, and its Node script is started directly, because `cmd.exe` would rewrite those characters.
@@ -138,9 +148,17 @@ This repository works cleanly with **Antigravity / Gemini**, **Claude Code**, **
 - Every harness automatically discovers its entry guide (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`) and points to the single canonical rulebook (`AGENTS.md` + `04. Documentation/STRUCTURE-POLICY.md`), plus `project-status.json` for `00`–`05` lifecycle handoffs.
 - Reusable skills live identically in `.agents/skills/` and `.github/skills/` and are parity-checked by `pytest`.
 - To apply your global engineering rules at the **harness level** on any PC or cloud workstation:
+
+  > [!WARNING]
+  > Run `--dry-run` first to review target config files in your home folder before writing changes.
+
   ```powershell
-  python tools/install_harness_rules.py
+  # Preview changes without writing outside the repository
+  python tools/install_harness_rules.py --dry-run
   python tools/install_harness_rules.py --check
+
+  # Write delimited standards blocks (or --uninstall to remove them cleanly)
+  python tools/install_harness_rules.py
   ```
   Pass `--uninstall` at any time to cleanly remove the delimited standards block without touching your other notes. Only the text between the markers ever changes: the rest of each file keeps its exact bytes, and a file with broken or duplicated markers is reported as `error` and left alone.
 

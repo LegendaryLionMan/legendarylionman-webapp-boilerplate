@@ -40,11 +40,11 @@ Because multiple harnesses and LLMs work on this codebase over time, **strict ti
 | `01. Planning/` | Milestones, architecture decisions (`PLAN.md`) &amp; backlog experiments (`IDEAS.md`) |
 | `02. Implementation/` | Implementation map (`README.md`) &amp; core/optional modules (`MODULES.md`) |
 | `03. Testing/` | Verification matrix/evidence (`TESTING.md`) &amp; reusable debug log (`BUG_REPORT.md`) |
-| `04. Documentation/` | `TECHNICAL.md`, `USER_MANUAL.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `SKILLS.md`, `header-banner.png` |
+| `04. Documentation/` | `TECHNICAL.md`, `USER_MANUAL.md`, `WRITING-GUIDE.md`, `VISUAL-GUIDE.md`, `GLOSSARY.md`, `STRUCTURE-POLICY.md`, `HARNESS-RULES.md`, `SKILLS.md`, `header-banner.png` |
 | `05. Go-Live/` | SemVer release, verification &amp; publishing checklist (`RELEASE.md`) |
 | `src/webapp_starter/` | Production Python modules (`paths.py`, `bundler.py`, `cli.py`, optional `mmx.py`) |
 | `site/` | Zero-build frontend (`index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `icons/`, optional local assets) |
-| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `render_icons.py`, `branding.json`, `qa_capture.py`, `security_audit.py`, `install_harness_rules.py`) plus boilerplate lineage &amp; siblings (`boilerplate_upgrade.py`, `boilerplate-manifest.json`, `siblings.json`) |
+| `tools/` | Repo automation (`bootstrap.py`, `render_branding.py`, `render_icons.py`, `branding.json`, `qa_capture.py`, `check_documentation.py`, `security_audit.py`, `install_harness_rules.py`) plus boilerplate lineage &amp; siblings (`boilerplate_upgrade.py`, `boilerplate-manifest.json`, `siblings.json`) |
 | `tests/` | Automated `pytest` unit, hygiene &amp; Playwright multi-viewport E2E tests |
 | `qa_screenshots/` | Deterministic Playwright captures referenced in `README.md` |
 | `dist/` *(gitignored)* | Generated standalone offline HTML builds |
@@ -55,6 +55,7 @@ Because multiple harnesses and LLMs work on this codebase over time, **strict ti
 - **One canonical source of truth**: Update existing docs in place instead of creating `*-v2.md` / `*-NOTES.md` duplicates.
 - **Clean handoff before stopping**: Delete temporary scratch files, verify `git status` contains only intentional tracked changes, and ensure `pytest` + `security_audit.py` pass before handing off to another agent or human.
 - **Keep skills synced**: `.agents/skills/` and `.github/skills/` MUST stay byte-for-byte identical (checked automatically by `tests/test_project_hygiene.py`).
+- **Clear docs & accessible visuals (`TPL-007–009`)**: Follow [`04. Documentation/WRITING-GUIDE.md`](04.%20Documentation/WRITING-GUIDE.md), [`VISUAL-GUIDE.md`](04.%20Documentation/VISUAL-GUIDE.md), and [`GLOSSARY.md`](04.%20Documentation/GLOSSARY.md). Put warnings before irreversible actions, separate read-only vs. generator vs. loopback vs. remote commands, pair every diagram/image with text equivalents, and run `python tools/check_documentation.py` (blocking) plus `--advisory` (review tips) when editing docs or UI.
 
 ---
 
@@ -66,6 +67,7 @@ Run before every commit or handoff:
 python -m webapp_starter.cli status
 python -m webapp_starter.cli doctor --strict
 python -m webapp_starter.cli build
+python tools/check_documentation.py
 python -m pytest tests/ -q
 python tools/qa_capture.py
 python tools/security_audit.py
