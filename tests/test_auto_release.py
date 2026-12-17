@@ -126,6 +126,32 @@ def test_release_workflow_opens_with_release_token_and_merges_with_github_token(
     # Merged with GITHUB_TOKEN so the merge starts no second release run; Publish starts the rest.
     assert 'GH_TOKEN="$MERGE_TOKEN" gh pr merge' in text and "MERGE_TOKEN: ${{ github.token }}" in text
     assert "gh workflow run \"$wf\" --ref \"$TAG\"" in text
+    assert "--force-with-lease=" in text and "git push --force origin" not in text
+    assert "isCrossRepository == false" in text
+    assert "pending_commit" in text
+
+
+def test_pending_release_info_scans_past_subsequent_merges(monkeypatch):
+    monkeypatch.setattr(ar, "read_version", lambda _cfg: "1.2.0")
+    monkeypatch.setattr(
+        ar,
+        "_run",
+        lambda *cmd: "v1.1.0\n" if cmd[:2] == ("git", "tag") else "sha_later\nsha_rel\nsha_feat\n",
+    )
+    pulls = {
+        "sha_later": [{"number": 12, "title": "fix: post-release merge"}],
+        "sha_rel": [{"number": 11, "title": "release: v1.2.0"}],
+        "sha_feat": [{"number": 10, "title": "feat: feature"}],
+    }
+    monkeypatch.setattr(ar, "_pulls_of", lambda _repo, sha, _branch: pulls[sha])
+    monkeypatch.setattr(
+        ar.subprocess,
+        "run",
+        lambda *a, **kw: type("P", (), {"returncode": 1})(),
+    )
+    cfg = {**ar.DEFAULTS, "branch": "main", "tag_prefix": "v"}
+    assert ar.pending_release_info("o/r", cfg) == ("1.2.0", "sha_rel")
+    assert ar.pending_release("o/r", cfg) == "1.2.0"
 
 
 def _event(ref="release/v1.2.4", title="release: v1.2.4", fork=False):
@@ -238,3 +264,9 @@ def test_release_workflow_runs_only_on_a_verified_tag():
     assert '[[ "$TAG" =~ ^v[0-9]+' in verify and "grep -E" not in verify  # grep matches per line
     assert 'pytest tests/ -q -m "not browser"' in verify
     assert "moved from" in publish and "--verify-tag" in publish
+    assert "tag_sha" in verify and "EVENT_SHA" in verify
+    assert "needs.security-gate.outputs.commit_sha" in publish
+    scan_text = (REPO_ROOT / ".github" / "workflows" / "security-scan.yml").read_text(encoding="utf-8")
+    assert "persist-credentials: false" in scan_text
+    assert "commit_sha" in scan_text
+    assert "--validate-sbom" in scan_text

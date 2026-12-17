@@ -39,6 +39,10 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           if [ -n "$INPUT_TAG" ]; then
+            if [ "$REF_TYPE" = "tag" ] && [ "$INPUT_TAG" != "$REF_NAME" ]; then
+              echo "::error::Tag input ($INPUT_TAG) differs from workflow ref ($REF_NAME)."
+              exit 1
+            fi
             TAG="$INPUT_TAG"
           elif [ "$REF_TYPE" = "tag" ]; then
             TAG="$REF_NAME"
@@ -56,9 +60,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
-      - name: Pin the commit
+      - name: Pin the commit & reject mismatched branch dispatch
         id: sha
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          EVENT_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag_sha="$(git rev-parse HEAD)"
+          if [ "$tag_sha" != "$EVENT_SHA" ]; then
+            echo "::error::Tag $TAG points to $tag_sha, but workflow was dispatched on $REF_NAME ($EVENT_SHA). Run on tag $TAG instead."
+            exit 1
+          fi
+          echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -67,7 +81,10 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: python tools/auto_release.py check-tag "$TAG"
       - name: Run offline security, credentials & .gitignore gate on tagged commit
-        run: python tools/security_gate.py --profile webapp --offline --fail-on high
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: python tools/security_gate.py --profile webapp --offline --fail-on high --release-version "$TAG" --commit "$SHA" --validate-sbom
       - name: Test the tagged commit
         run: |
           pip install -e ".[dev]"
@@ -85,6 +102,7 @@ jobs:
     needs: verify
     uses: ./.github/workflows/security-scan.yml
     with:
+      version: ${{ needs.verify.outputs.tag }}
       profile: webapp
       fail_on: high
       upload_sbom: true
@@ -98,6 +116,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Verify security-gate scanned the exact tag commit
+        env:
+          EXPECTED_SHA: ${{ needs.verify.outputs.sha }}
+          SCANNED_SHA: ${{ needs.security-gate.outputs.commit_sha }}
+        run: |
+          if [ "$SCANNED_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::security-gate scanned $SCANNED_SHA instead of expected $EXPECTED_SHA."
+            exit 1
+          fi
       - uses: actions/download-artifact@v8
         with:
           name: standalone-html
