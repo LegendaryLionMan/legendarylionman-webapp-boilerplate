@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The documentation checker now validates Markdown, diagrams, offline HTML and prose when a parent folder is named `.tmp`, `dist` or another excluded name.
+- The root hygiene test accepts the `.git` file Git creates in a linked worktree.
+
+### Upgrade notes for derived projects
+
+- Take the checker and regression test together. Run `python tools/check_documentation.py` from the project root. Review any previously hidden issues. Project-local output stays excluded.
+
 ## [v1.1.10] - 2026-12-17
 
 ### Fixed

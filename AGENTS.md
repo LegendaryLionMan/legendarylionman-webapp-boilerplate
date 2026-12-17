@@ -1,5 +1,7 @@
 # AI Agent Quick-Start & Invariants — WebApp Boilerplate
 
+Apply documentation exclusions relative to the project root. Test the checker on a generated project inside `.tmp`.
+
 This repository is a **harness- and LLM-agnostic** template for cross-device (**Mobile + Tablet + Desktop 3-Pane**) Python + zero-build web applications and optional **MiniMax `mmx 1.0.31+`** multimodal studios.
 
 All AI coding agents — Gemini/Antigravity, Claude Code, Codex, VS Code GitHub Copilot, Kilo Code, OpenCode, Hermes, MiniMax, and others — MUST treat this file and [`04. Documentation/STRUCTURE-POLICY.md`](04.%20Documentation/STRUCTURE-POLICY.md) as the single canonical source of truth.

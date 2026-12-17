@@ -19,6 +19,7 @@ Track defects, investigations, and debug-session handoffs in [`BUG_REPORT.md`](B
 | **TPL-004** | Reusable bug log & clean bootstrap reset | `tests/test_bootstrap.py` verifies `BUG_REPORT.md` resets cleanly below `<!-- project-bug-log -->` |
 | **TPL-005** | Non-destructive global harness rules sync | `python tools/install_harness_rules.py --check` and `tests/test_bootstrap.py` |
 | **TPL-006** | Boilerplate lineage, upgrades & sibling registry | `python -m pytest tests/test_boilerplate_upgrade.py -q` and `python tools/boilerplate_upgrade.py registry --check` |
+| **TPL-009** | Documentation checks in generated projects | `python -m pytest tests/test_documentation.py -q` covers broken links, diagrams, offline HTML and advisory prose inside a parent `.tmp` directory. |
 | **MOD-001** | Optional MiniMax `mmx 1.0.31+` client & policy guards | `python -m pytest tests/test_mmx.py -q` and `python -m webapp_starter.cli doctor` |
 
 ## Standard Verification Loop

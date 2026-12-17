@@ -82,6 +82,8 @@ python -m pytest tests/ -q
 python tools/security_audit.py
 ```
 
+The documentation check also covers checkouts inside temporary folders. It skips generated output inside the project.
+
 **Local build & asset generators** (write output only inside `dist/`, `qa_screenshots/`, or `site/icons/`):
 
 ```powershell
