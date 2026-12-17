@@ -11,7 +11,7 @@
 <!-- project-intro:end -->
 
 <p align="center">
-  <a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.8"><img src="https://img.shields.io/badge/release-v1.1.8-f0c53c?style=for-the-badge" alt="Release v1.1.8"></a>
+  <a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.9"><img src="https://img.shields.io/badge/release-v1.1.9-f0c53c?style=for-the-badge" alt="Release v1.1.9"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-2563eb?style=for-the-badge" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/MiniMax-Optional%20M4%20%2B%20H3-f472b6?style=for-the-badge" alt="Optional MiniMax M4 + H3">
@@ -262,7 +262,7 @@ MiniMax is **strictly optional**: core apps run, test, bundle, and pass CI with 
 
 This project follows [Semantic Versioning](https://semver.org/) (`vMAJOR.MINOR.PATCH`) via Git tags and [GitHub Releases](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases).
 
-- Current release: **[`v1.1.8`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.8)** — see [`CHANGELOG.md`](CHANGELOG.md) for complete release notes.
+- Current release: **[`v1.1.9`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.9)** — see [`CHANGELOG.md`](CHANGELOG.md) for complete release notes.
 
 ## License
 
