@@ -19,12 +19,13 @@ def test_repo_documentation_check_passes():
 def test_broken_relative_link_and_missing_anchor_fail(tmp_path: Path):
     (tmp_path / "GUIDE.md").write_text("# Target Title\n\nBody.\n", encoding="utf-8")
     (tmp_path / "README.md").write_text(
-        "[missing file](NOPE.md)\n[bad anchor](GUIDE.md#missing-section)\n",
+        "[dist output](dist/)\n[missing file](NOPE.md)\n[bad anchor](GUIDE.md#missing-section)\n",
         encoding="utf-8",
     )
     errors = doc_check.check_markdown_links(tmp_path)
     assert any("missing NOPE.md" in err for err in errors)
     assert any("missing anchor #missing-section" in err for err in errors)
+    assert not any("dist" in err for err in errors)
 
 
 def test_mermaid_written_equivalent_required(tmp_path: Path):
