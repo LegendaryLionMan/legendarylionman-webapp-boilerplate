@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v2.0.0] - 2026-12-23
+
 - Run CodeQL for Rust, JavaScript and Actions through a versioned workflow. Include the documentation checker and portability tests in managed updates.
 
 ### Breaking changes
@@ -14,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Preview with `cargo run --locked -- dev`. Distribute the built HTML, installable PWA or native executable instead of opening the uncompiled studio source.
 - Make the studio layout an example. Check accessibility separately for every layout. Add nine self-contained skills, native browser checks and revision-aware updates.
 - Migrate existing applications individually. Read [the migration guide](04.%20Documentation/BOILERPLATE-UPGRADES.md) before upgrading.
+
+### Pull requests
+- Migrate the web application starter to Rust and WebAssembly (#37)
+- Run CodeQL for Rust, JavaScript and Actions (#38)
 
 ## [v1.1.11] - 2026-12-17
 

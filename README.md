@@ -6,9 +6,9 @@
 Create a responsive web app with Rust, HTML and CSS. Compile browser interactions to WebAssembly, keep assets local and deliver a single offline file, an installable site or a native server. The studio shows one possible layout.
 <!-- project-intro:end -->
 
-<a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.11"><img src="https://img.shields.io/badge/release-v1.1.11-f0c53c?style=for-the-badge" alt="Release v1.1.11"></a>
+<a href="https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-v2.0.0-f0c53c?style=for-the-badge" alt="Release v2.0.0"></a>
 
-Current release **[`v1.1.11`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v1.1.11)** · [Release notes](CHANGELOG.md) · [User manual](04.%20Documentation/USER_MANUAL.md) · [Upgrade guide](04.%20Documentation/BOILERPLATE-UPGRADES.md)
+Current release **[`v2.0.0`](https://github.com/LegendaryLionMan/legendarylionman-webapp-boilerplate/releases/tag/v2.0.0)** · [Release notes](CHANGELOG.md) · [User manual](04.%20Documentation/USER_MANUAL.md) · [Upgrade guide](04.%20Documentation/BOILERPLATE-UPGRADES.md)
 
 ## Run locally
 
