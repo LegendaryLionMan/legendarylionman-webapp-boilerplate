@@ -27,7 +27,9 @@
     "04. Documentation/SKILLS.md",
     "04. Documentation/BOILERPLATE-UPGRADES.md",
     ".github/workflows/auto-release.yml",
+    ".github/workflows/codeql.yml",
     "src/generator.rs",
+    "src/documentation.rs",
     "src/mmx.rs",
     "src/wasm.rs",
     "src/browser.rs",
@@ -35,7 +37,8 @@
     "src/qa.rs",
     "src/branding.rs",
     "src/bin/**",
-    "tests/generator.rs"
+    "tests/generator.rs",
+    "tests/portable.rs"
   ],
   "merge": [
     "AGENTS.md",
@@ -44,8 +47,7 @@
     ".github/workflows/release.yml",
     "05. Go-Live/RELEASE.md",
     "src/main.rs",
-    "src/web.rs",
-    "tests/qa.rs"
+    "src/web.rs"
   ],
   "project_owned": [
     "project-status.json",
