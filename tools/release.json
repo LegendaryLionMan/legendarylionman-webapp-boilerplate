@@ -2,13 +2,13 @@
   "branch": "main",
   "tag_prefix": "v",
   "version_file": {
-    "path": "src/webapp_starter/__init__.py",
-    "pattern": "__version__ = \"{version}\""
+    "path": "Cargo.toml",
+    "pattern": "name = \"webapp-starter\"\nversion = \"{version}\""
   },
   "files": [
     {
-      "path": "pyproject.toml",
-      "pattern": "version = \"{version}\""
+      "path": "Cargo.lock",
+      "pattern": "name = \"webapp-starter\"\nversion = \"{version}\""
     },
     {
       "path": "tools/branding.json",
@@ -44,8 +44,8 @@
     "unreleased": "## [Unreleased]",
     "heading": "## [v{version}] - {date}"
   },
-  "setup": "pip install -e . pytest",
-  "verify": "python -m pytest tests/test_project_hygiene.py tests/test_auto_release.py -q",
+  "setup": "",
+  "verify": "cargo run --quiet --locked --bin release -- check-current",
   "check_workflows": [
     "ci.yml"
   ],

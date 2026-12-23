@@ -1,64 +1,99 @@
-"""tools/render_branding.py — Generate signature 1120x360 @ 2x 04. Documentation/header-banner.png.
+//! Render repository branding and installable app icons with Chromium.
+use crate::browser::{Browser, Network};
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use serde_json::json;
+use std::{fs, path::Path};
 
-Renders a crisp, deterministic dark-midnight & glowing-gold hero banner matching
-the Casio / Sonic Sounds / Pocket Fables visual identity, configurable via
-``tools/branding.json`` and CLI flags.
-"""
-from __future__ import annotations
+#[derive(Deserialize)]
+#[serde(default)]
+struct Branding {
+    eyebrow: String,
+    title_white: String,
+    title_gold: String,
+    subtitle: String,
+    description: String,
+    pills: Vec<Pill>,
+    version: String,
+    device_badge: String,
+    status_right: String,
+    accent: String,
+}
 
-import argparse
-import html
-import json
-from pathlib import Path
-from typing import Any
+#[derive(Deserialize)]
+#[serde(default)]
+struct Pill {
+    label: String,
+    tone: String,
+}
 
-from playwright.sync_api import sync_playwright
-
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG_PATH = ROOT / "tools" / "branding.json"
-DEFAULT_OUT_PATH = ROOT / "04. Documentation" / "header-banner.png"
-
-
-def load_branding_config(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
-    if config_path.is_file():
-        return json.loads(config_path.read_text(encoding="utf-8"))
-    return {
-        "eyebrow": "MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC",
-        "title_white": "WEBAPP",
-        "title_gold": "BOILERPLATE",
-        "subtitle": "Production-Grade Web App & Optional Multimodal AI Studio Template",
-        "description": "Zero-build responsive HTML/CSS/JS, portable Python core, optional MiniMax mmx 1.0.31+, and autonomous offline HTML.",
-        "pills": [
-            {"label": "Mobile · Tablet · Desktop", "tone": "sky"},
-            {"label": "Optional MiniMax M4 + H3", "tone": "pink"},
-            {"label": "Autonomous Offline HTML", "tone": "mint"},
-            {"label": "v1.0.0 · MIT", "tone": "gold"},
-        ],
-        "version": "1.0.0",
-        "device_badge": "3-PANE STUDIO · 127.0.0.1",
-        "status_right": "0 CDNS · 0 OVERFLOW",
+impl Default for Pill {
+    fn default() -> Self {
+        Self {
+            label: String::new(),
+            tone: "sky".into(),
+        }
     }
+}
 
+impl Default for Branding {
+    fn default() -> Self {
+        Self {
+            eyebrow: "MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC".into(),
+            title_white: "WEBAPP".into(),
+            title_gold: "BOILERPLATE".into(),
+            subtitle: "Cross-Device Web App & Optional Multimodal AI Studio".into(),
+            description: "Rust and WebAssembly, optional MiniMax mmx, autonomous offline HTML and responsive layouts.".into(),
+            pills: [
+                ("Mobile · Tablet · Desktop", "sky"),
+                ("Optional MiniMax M4 + H3", "pink"),
+                ("Autonomous Offline HTML", "mint"),
+                ("MIT · Rust", "gold"),
+            ].into_iter().map(|(label,tone)| Pill { label: label.into(), tone: tone.into() }).collect(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            device_badge: "3-PANE STUDIO · 127.0.0.1".into(),
+            status_right: "0 CDNS · 0 OVERFLOW".into(),
+            accent: "#f0c53c".into(),
+        }
+    }
+}
 
-def build_banner_html(cfg: dict[str, Any]) -> str:
-    eyebrow = html.escape(str(cfg.get("eyebrow", "")))
-    title_white = html.escape(str(cfg.get("title_white", "WEBAPP")))
-    title_gold = html.escape(str(cfg.get("title_gold", "BOILERPLATE")))
-    subtitle = html.escape(str(cfg.get("subtitle", "")))
-    desc = html.escape(str(cfg.get("description", "")))
-    device_badge = html.escape(str(cfg.get("device_badge", "3-PANE STUDIO · 127.0.0.1")))
-    status_right = html.escape(str(cfg.get("status_right", "0 CDNS · 0 OVERFLOW")))
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
 
-    pills = cfg.get("pills") or []
-    pill_html = "\n".join(
-        f'<span class="pill {html.escape(str(p.get("tone", "sky")))}">{html.escape(str(p.get("label", "")))}</span>'
-        for p in pills[:4]
-    )
-
-    return f"""<!doctype html>
+fn banner_html(config: &Branding) -> String {
+    let eyebrow = escape(&config.eyebrow);
+    let title_white = escape(&config.title_white);
+    let title_gold = escape(&config.title_gold);
+    let subtitle = escape(&config.subtitle);
+    let desc = escape(&config.description);
+    let device_badge = escape(&config.device_badge);
+    let status_right = escape(&config.status_right);
+    let version = escape(&config.version);
+    let pill_html = config
+        .pills
+        .iter()
+        .take(4)
+        .map(|pill| {
+            format!(
+                r#"<span class="pill {}">{}</span>"#,
+                escape(&pill.tone),
+                escape(&pill.label)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        r###"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>{title_white} {title_gold} · v{version}</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
@@ -388,7 +423,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
           </div>
         </div>
         <div class="frame-foot">
-          <span>PYTEST · PLAYWRIGHT</span>
+          <span>CARGO · CHROMIUM</span>
           <span>AGENTS · SKILLS</span>
         </div>
       </div>
@@ -413,55 +448,161 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
   </div>
 </body>
 </html>
-"""
+"###
+    )
+}
 
+fn icon_html(size: u32, maskable: bool, accent: &str) -> String {
+    let mark = if maskable { 280.0 } else { 320.0 };
+    let scale = mark / 28.0;
+    let offset = (512.0 - mark) / 2.0;
+    let corner = if maskable { 0 } else { 112 };
+    let accent = escape(accent);
+    format!(
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body style="margin:0;background:transparent">
+<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 512 512" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080d1a"/>
+      <stop offset="0.56" stop-color="#0e1730"/>
+      <stop offset="1" stop-color="#131634"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.8" cy="0.2" r="0.7">
+      <stop offset="0" stop-color="{accent}" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="{corner}" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="{corner}" fill="url(#glow)"/>
+  <g transform="translate({offset:.2} {offset:.2}) scale({scale:.4})">
+    <rect x="2" y="2" width="24" height="24" rx="7" fill="#f8fafc" fill-opacity="0.14" stroke="#f8fafc" stroke-width="1.8"/>
+    <path d="M8 19L11.8 9h2.4L18 19h-2.5l-.8-2.4h-3.4L10.5 19H8zm4-4.4h2.1L13 11.4l-1 3.2z" fill="#f8fafc"/>
+    <circle cx="20.2" cy="8.2" r="2.2" fill="{accent}"/>
+  </g>
+</svg></body></html>"##
+    )
+}
 
-def render_banner(
-    *,
-    config_path: Path = DEFAULT_CONFIG_PATH,
-    out_path: Path = DEFAULT_OUT_PATH,
-    overrides: dict[str, Any] | None = None,
-) -> Path:
-    cfg = load_branding_config(config_path)
-    if overrides:
-        for key, value in overrides.items():
-            if value is not None:
-                cfg[key] = value
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    html_content = build_banner_html(cfg)
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 1120, "height": 360}, device_scale_factor=2)
-        page.set_content(html_content, wait_until="load")
-        page.wait_for_timeout(150)
-        # omit_background keeps the alpha channel outside the rounded corners.
-        page.screenshot(path=str(out_path), omit_background=True)
-        browser.close()
-    return out_path
+fn capture(
+    browser: &mut Browser,
+    html: &str,
+    destination: &Path,
+    width: u32,
+    height: u32,
+    scale: u32,
+) -> Result<()> {
+    let source = destination.with_extension("html");
+    fs::write(&source, html)?;
+    browser.call(
+        "Emulation.setDeviceMetricsOverride",
+        json!({
+            "width":width, "height":height, "deviceScaleFactor":scale, "mobile":false
+        }),
+    )?;
+    // Keep alpha outside the banner and rounded PWA icon corners.
+    browser.call(
+        "Emulation.setDefaultBackgroundColorOverride",
+        json!({
+            "color":{"r":0,"g":0,"b":0,"a":0}
+        }),
+    )?;
+    let address = url::Url::from_file_path(&source)
+        .map_err(|_| anyhow::anyhow!("Invalid temporary HTML path"))?;
+    browser.open(address.as_str())?;
+    browser.screenshot(destination)?;
+    browser.clean()?;
+    let png = fs::read(destination)?;
+    ensure!(
+        png.len() >= 26
+            && png.starts_with(b"\x89PNG\r\n\x1a\n")
+            && u32::from_be_bytes(png[16..20].try_into()?) == width * scale
+            && u32::from_be_bytes(png[20..24].try_into()?) == height * scale,
+        "Unexpected PNG or capture dimensions in {}",
+        destination.display()
+    );
+    Ok(())
+}
 
+pub fn run(root: &Path) -> Result<()> {
+    let config_file = root.join("tools/branding.json");
+    let config: Branding = if config_file.is_file() {
+        serde_json::from_slice(&fs::read(&config_file)?)?
+    } else {
+        Branding::default()
+    };
+    let temp = tempfile::tempdir()?;
+    let mut browser = Browser::new(1120, 360, "dark", Network::Offline)?;
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Render 1120x360 @ 2x 04. Documentation/header-banner.png")
-    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
-    parser.add_argument("--eyebrow", default=None)
-    parser.add_argument("--title-white", default=None)
-    parser.add_argument("--title-gold", default=None)
-    parser.add_argument("--subtitle", default=None)
-    parser.add_argument("--desc", default=None)
-    args = parser.parse_args(argv)
-
-    overrides = {
-        "eyebrow": args.eyebrow,
-        "title_white": args.title_white,
-        "title_gold": args.title_gold,
-        "subtitle": args.subtitle,
-        "description": args.desc,
+    let banner = root.join("04. Documentation/header-banner.png");
+    let icons = root.join("site/icons");
+    fs::create_dir_all(banner.parent().context("Banner directory missing")?)?;
+    fs::create_dir_all(&icons)?;
+    // Render first to isolated temporary files. Replace the deliverables after all captures succeed.
+    capture(
+        &mut browser,
+        &banner_html(&config),
+        &temp.path().join("header-banner.png"),
+        1120,
+        360,
+        2,
+    )?;
+    let specs = [
+        ("icon-192.png", 192, false),
+        ("icon-512.png", 512, false),
+        ("icon-maskable-512.png", 512, true),
+        ("apple-touch-icon.png", 180, true),
+    ];
+    for (name, size, maskable) in specs {
+        capture(
+            &mut browser,
+            &icon_html(size, maskable, &config.accent),
+            &temp.path().join(name),
+            size,
+            size,
+            1,
+        )?;
     }
-    out = render_banner(config_path=args.config, out_path=args.out, overrides=overrides)
-    print(f"Rendered {out} ({out.stat().st_size:,} bytes)")
-    return 0
+    fs::copy(temp.path().join("header-banner.png"), banner)?;
+    for (name, _, _) in specs {
+        fs::copy(temp.path().join(name), icons.join(name))?;
+    }
+    Ok(())
+}
 
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+    #[test]
+    fn banner_uses_config_and_escapes_text() {
+        let config = Branding {
+            title_white: "New <Brand>".into(),
+            title_gold: "Rust & WebAssembly".into(),
+            version: "2.0.0".into(),
+            pills: (0..5)
+                .map(|index| Pill {
+                    label: format!("Pill {index}"),
+                    tone: "gold".into(),
+                })
+                .collect(),
+            ..Branding::default()
+        };
+        let html = banner_html(&config);
+        assert!(html.contains("New &lt;Brand&gt;"));
+        assert!(html.contains("Rust &amp; WebAssembly"));
+        assert!(html.contains("2.0.0"));
+        assert!(html.contains("Pill 3"));
+        assert!(!html.contains("Pill 4"));
+    }
+
+    #[test]
+    fn maskable_icon_keeps_mark_in_safe_zone() {
+        let any = icon_html(192, false, "#f0c53c");
+        let maskable = icon_html(512, true, "#123456");
+        assert!(any.contains("width=\"192\" height=\"192\""));
+        assert!(any.contains("rx=\"112\""));
+        assert!(maskable.contains("scale(10.0000)"));
+        assert!(maskable.contains("rx=\"0\""));
+        assert!(maskable.contains("fill=\"#123456\""));
+    }
+}

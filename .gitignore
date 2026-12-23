@@ -1,4 +1,6 @@
-# Python
+# Build outputs and legacy caches
+/target/
+**/target/
 __pycache__/
 *.py[cod]
 *$py.class

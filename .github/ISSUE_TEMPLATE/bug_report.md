@@ -16,7 +16,7 @@ Describe the unexpected behavior clearly.
 
 ## Environment
 
-- OS & Python version:
+- OS & Rust toolchain (`rustc --version`):
 - Browser & viewport size (if UI issue):
 - Optional MiniMax `mmx` version (if relevant):
 

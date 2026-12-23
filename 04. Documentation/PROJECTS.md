@@ -4,7 +4,7 @@ Registry of **public** repositories derived from or adopted into `LegendaryLionM
 
 > **Privacy policy**: Only **public** repositories are listed. Private repositories are excluded by default and added only with the owner's explicit opt-in.
 
-The table below and the README showcase are rendered from [`tools/siblings.json`](../tools/siblings.json). Edit that file, then run `python tools/boilerplate_upgrade.py registry --write`; `tests/test_boilerplate_upgrade.py` fails when the rendered sections drift from it. For live versions, CI and repository settings run `python tools/boilerplate_upgrade.py fleet --markdown`; the latest review is in [`01. Planning/PROJECT-REVIEW.md`](../01.%20Planning/PROJECT-REVIEW.md). The closing **Related repos** section of every sibling README is rendered from the same registry with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`.
+The table below and the README showcase are rendered from [`tools/siblings.json`](../tools/siblings.json). Edit that file, then run `cargo run --locked -- upgrade registry --write`. CI checks the rendered sections for drift. Run `cargo run --locked -- fleet --markdown` for current versions, Rust migration status, CI and repository settings. Render a sibling README's closing **Related repos** section with `cargo run --locked -- upgrade related --repo OWNER/NAME --dir <checkout> --write`.
 
 ---
 
@@ -21,13 +21,13 @@ The table below and the README showcase are rendered from [`tools/siblings.json`
 
 | Relation | Meaning |
 | :--- | :--- |
-| `derived` | Created with **Use this template** + `tools/bootstrap.py`; records a `boilerplate` lineage block and can run `upgrade`. |
+| `derived` | Created with the template and `bootstrap`. Records a `boilerplate` lineage block and can run `upgrade`. |
 | `adopted` | Predates the boilerplate or follows its structure without lineage; listed as a reference implementation until it records a baseline with `adopt`. |
 
 ---
 
 ## Registering a New or Adopted Project
 
-1. **New projects**: `tools/bootstrap.py` records the `boilerplate` lineage (repo, version, commit, date) in `project-status.json` automatically.
-2. **Existing projects**: run `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>` inside the project to record a baseline before using `upgrade --check` / `--plan` / `--apply`.
-3. **Adding to this registry**: add an entry to `tools/siblings.json` (`repo`, `title`, `relation`, `created_from`, `branch`, `banner`, `homepage`, `summary`), run `registry --write`, render the new sibling's `Related repos` section with `related --repo <OWNER/NAME> --dir <checkout> --write`, and open a PR. `fleet --discover` lists public repositories that record this boilerplate but are not registered yet.
+1. For a new Rust project, `bootstrap` records the boilerplate repository, version, commit and date in `project-status.json`.
+2. For an existing Rust project, run `cargo run --locked -- upgrade adopt --version <X.Y.Z>` inside the project to record a known baseline. Then inspect and apply changes with `upgrade --check`, `--plan` and `--apply`. A project still based on the Python tooling needs a dedicated Rust migration.
+3. To add a project to the registry, edit `tools/siblings.json` with its repository, title, relation, original boilerplate version, branch, banner, homepage and summary. Run `cargo run --locked -- upgrade registry --write` and render the sibling's related repositories with `cargo run --locked -- upgrade related --repo <OWNER/NAME> --dir <checkout> --write`. Open a pull request. The command `cargo run --locked -- fleet --discover` lists unregistered public repositories that record this boilerplate.

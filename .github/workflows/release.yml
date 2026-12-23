@@ -26,7 +26,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       sha: ${{ steps.sha.outputs.sha }}
@@ -57,8 +57,9 @@ jobs:
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           ref: refs/tags/${{ steps.tag.outputs.tag }}
       - name: Pin the commit & reject mismatched branch dispatch
         id: sha
@@ -73,25 +74,22 @@ jobs:
             exit 1
           fi
           echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - name: Check the version fields against the tag
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-        run: python tools/auto_release.py check-tag "$TAG"
+        run: cargo run --locked --bin release -- check-tag "$TAG"
+      - name: Build the single-file offline HTML
+        run: cargo run --locked -- build
       - name: Run offline security, credentials & .gitignore gate on tagged commit
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           SHA: ${{ steps.sha.outputs.sha }}
-        run: python tools/security_gate.py --profile webapp --offline --fail-on high --release-version "$TAG" --commit "$SHA" --validate-sbom
+        run: cargo run --locked --bin security -- --profile webapp --offline --fail-on high --release-version "$TAG" --commit "$SHA" --validate-sbom
       - name: Test the tagged commit
-        run: |
-          pip install -e ".[dev]"
-          python -m pytest tests/ -q -m "not browser"
-      - name: Build the single-file offline HTML
-        run: python -m webapp_starter.cli build
-      - uses: actions/upload-artifact@v7
+        run: cargo test --locked
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: standalone-html
           path: dist/*.html
@@ -110,7 +108,7 @@ jobs:
   publish:
     needs: [verify, security-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
@@ -125,20 +123,20 @@ jobs:
             echo "::error::security-gate scanned $SCANNED_SHA instead of expected $EXPECTED_SHA."
             exit 1
           fi
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: standalone-html
           path: dist
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: security-report
           path: release-security
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: sbom
           path: release-sbom
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: "dist/*.html"
       - name: Attach release assets, security report & SBOM to the GitHub Release
@@ -157,7 +155,8 @@ jobs:
           cp release-security/SECURITY-REPORT.md "dist/SECURITY-REPORT-$TAG.md"
           cp release-sbom/sbom.cdx.json "dist/sbom-$TAG.cdx.json"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.html "dist/SECURITY-REPORT-$TAG.md" "dist/sbom-$TAG.cdx.json" --clobber
+            echo "::error::Release $TAG already exists. Verify existing assets before resuming."
+            exit 1
           else
             gh release create "$TAG" dist/*.html "dist/SECURITY-REPORT-$TAG.md" "dist/sbom-$TAG.cdx.json" --title "$TAG" --generate-notes --verify-tag
           fi

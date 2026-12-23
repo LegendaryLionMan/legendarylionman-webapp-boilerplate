@@ -1,7 +1,7 @@
 {
   "name": "WebApp Starter",
   "short_name": "WebApp Starter",
-  "description": "Zero-build, offline-ready Mobile, Tablet, and Desktop 3-pane web application starter with optional MiniMax mmx 1.0.31+ multimodality.",
+  "description": "Offline-ready Rust and WebAssembly starter for Mobile, Tablet, and Desktop 3-pane web applications with optional MiniMax mmx 1.0.31+ multimodality.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

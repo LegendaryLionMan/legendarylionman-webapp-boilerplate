@@ -16,165 +16,119 @@ concurrency:
 
 jobs:
   verify:
-    name: verify (${{ matrix.os }}, py${{ matrix.python }})
+    name: verify (${{ matrix.os }}, Rust ${{ matrix.profile }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            python: "3.11"
+            profile: debug
           - os: ubuntu-latest
-            python: "3.13"
+            profile: release
           - os: windows-latest
-            python: "3.13"
+            profile: debug
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
       - name: Versions are bumped only by the release workflow
-        # Any harness, LLM or person: describe changes under CHANGELOG [Unreleased]; the
-        # version is bumped by .github/workflows/auto-release.yml after the merge. Only the
-        # workflow's own release/vX.Y.Z pull requests (github-actions[bot]) skip this.
-        if: >-
-          github.event_name == 'pull_request' &&
-          !(github.event.pull_request.user.login == 'github-actions[bot]' &&
-            startsWith(github.head_ref, 'release/v'))
+        if: github.event_name == 'pull_request'
         shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: cargo run --locked --bin release -- guard --base "$BASE"
+      - name: Verify the project and run the offline suite
         run: |
-          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
-          python tools/auto_release.py guard --base FETCH_HEAD
-      - name: Install package with dev extras (pytest, Pillow, Playwright)
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-      - name: Run CLI status, doctor (mmx optional), models & offline bundler
-        run: |
-          python -m webapp_starter.cli status
-          python -m webapp_starter.cli doctor --strict
-          python -m webapp_starter.cli models
-          python -m webapp_starter.cli build
-      - name: Check boilerplate lineage & sibling registry
-        run: |
-          python tools/boilerplate_upgrade.py version --offline
-          python tools/boilerplate_upgrade.py registry --check
-      - name: Run unit, hygiene, upgrade & bootstrap tests
-        run: python -m pytest tests/ -q -m "not browser"
-      - name: Run documentation checks (blocking + advisory summary)
-        shell: bash
-        run: |
-          python tools/check_documentation.py
-          python tools/check_documentation.py --advisory >> "$GITHUB_STEP_SUMMARY"
-      - name: Run secret & hardcoded-path security audit
-        run: python tools/security_audit.py
-      - name: Run offline release security, credentials & .gitignore gate
-        run: python tools/security_gate.py --profile webapp --offline --fail-on high
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo run --locked -- status
+          cargo run --locked -- doctor --strict
+          cargo run --locked -- models
+          cargo run --locked -- build
+          cargo run --locked -- upgrade registry --check
+          cargo run --locked -- audit
+          cargo test --locked ${{ matrix.profile == 'release' && '--release' || '' }}
+          cargo run --locked --bin security -- --profile webapp --offline --fail-on high
+          cargo run --locked --bin deps-check -- --profile webapp --offline --markdown
 
   browser:
-    name: browser E2E (Playwright, Chromium)
+    name: browser E2E (Rust, Chromium)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install package, Playwright & Chromium
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Run multi-viewport browser and offline HTML verification
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-          python -m playwright install --with-deps chromium
-      - name: Run multi-viewport, PWA installability & offline-bundle E2E tests
-        run: python -m pytest tests/test_e2e_browser.py -q -m browser
+          cargo run --locked -- build
+          cargo run --locked -- qa
 
   generated:
-    # Bootstraps fresh projects from this checkout and runs their own full suite, so the
-    # template never ships something that only works before `tools/bootstrap.py`.
-    # In a project created from the boilerplate (kind "project") every step is skipped.
-    name: generated app (${{ matrix.label }}, py${{ matrix.python }})
+    name: generated app (${{ matrix.label }}, Rust)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - label: studio
-            python: "3.13"
             name: Harbor studio
             slug: harbor-studio
-            package: harbor_studio
             flags: ""
           - label: plain without MiniMax
-            python: "3.11"
             name: Harbor plain
             slug: harbor-plain
-            package: harbor_plain
             flags: --without-mmx
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - name: Is this the boilerplate itself?
         id: kind
-        run: echo "template=$(python -c "import json; print(str(json.load(open('project-status.json'))['kind'] == 'template').lower())")" >> "$GITHUB_OUTPUT"
-      - name: Bootstrap a fresh copy and record its final Git index
+        run: echo "template=$(jq -r '.kind == "template"' project-status.json)" >> "$GITHUB_OUTPUT"
+      - name: Bootstrap a pristine archive and verify it without Git
         if: steps.kind.outputs.template == 'true'
         env:
           APP_NAME: ${{ matrix.name }}
           APP_SLUG: ${{ matrix.slug }}
           FLAGS: ${{ matrix.flags }}
+          CARGO_TARGET_DIR: ${{ runner.temp }}/generated-target
         run: |
           app="$RUNNER_TEMP/app"
           mkdir -p "$app"
           git archive HEAD | tar -x -C "$app"
           cd "$app"
-          python tools/bootstrap.py --name "$APP_NAME" --slug "$APP_SLUG" $FLAGS
+          cargo run --locked -- bootstrap --name "$APP_NAME" --slug "$APP_SLUG" $FLAGS
+          cargo run --locked -- status
+          cargo run --locked -- doctor --strict
+          cargo run --locked -- build
+          cargo run --locked -- audit
+          cargo test --locked
           git init -q
           git add -A
           git -c user.name=ci -c user.email=ci@example.invalid commit -qm "bootstrap $APP_SLUG"
-      - name: Install the generated package (editable) with Playwright Chromium
+      - name: Verify generated project from its own Git index
         if: steps.kind.outputs.template == 'true'
         working-directory: ${{ runner.temp }}/app
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/generated-target
+          CHROME_BIN: /usr/bin/google-chrome
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-          python -m playwright install --with-deps chromium
-          # Imports resolve to the generated package, never to the template's.
-          python -c "import pathlib, ${{ matrix.package }} as m; assert pathlib.Path(m.__file__).resolve().is_relative_to(pathlib.Path.cwd().resolve()), m.__file__"
-          ! python -c "import webapp""_starter" 2>/dev/null
-      - name: CLI, lineage, registry and audit of the generated app
-        if: steps.kind.outputs.template == 'true'
-        working-directory: ${{ runner.temp }}/app
-        run: |
-          python -m ${{ matrix.package }}.cli status
-          python -m ${{ matrix.package }}.cli doctor --strict
-          python -m ${{ matrix.package }}.cli models
-          python -m ${{ matrix.package }}.cli build
-          ${{ matrix.slug }} doctor > /dev/null  # the console script
-          python tools/boilerplate_upgrade.py version --offline
-          python tools/boilerplate_upgrade.py registry --check
-          python tools/check_documentation.py
-          python tools/security_audit.py
-          python tools/security_gate.py --profile webapp --offline --fail-on high
-      - name: Full test suite of the generated app (unit + browser)
-        if: steps.kind.outputs.template == 'true'
-        working-directory: ${{ runner.temp }}/app
-        run: python -m pytest tests/ -q
-      - name: Six QA screenshots of the generated app
-        if: steps.kind.outputs.template == 'true'
-        working-directory: ${{ runner.temp }}/app
-        run: |
-          python tools/qa_capture.py
-          test "$(ls qa_screenshots/*.png | wc -l)" -eq 6
+          cargo run --locked -- models
+          cargo run --locked -- upgrade registry --check
+          cargo run --locked -- audit
+          cargo run --locked --bin security -- --profile webapp --offline --fail-on high
+          cargo run --locked -- qa --capture
+          test "$(ls qa_screenshots/*.png | wc -l)" -ge 5

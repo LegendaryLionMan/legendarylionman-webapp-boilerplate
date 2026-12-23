@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Replace the previous runtime, CLI, project generator and release tooling with Rust. Use Cargo and the wasm32-unknown-unknown target for browser logic.
+- Preview with `cargo run --locked -- dev`. Distribute the built HTML, installable PWA or native executable instead of opening the uncompiled studio source.
+- Make the studio layout an example. Check accessibility separately for every layout. Add nine self-contained skills, native browser checks and revision-aware updates.
+- Migrate existing applications individually. Read [the migration guide](04.%20Documentation/BOILERPLATE-UPGRADES.md) before upgrading.
+
 ## [v1.1.11] - 2026-12-17
 
 ### Fixed

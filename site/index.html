@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>WebApp Starter — Cross-Device Studio</title>
-  <meta name="description" content="Zero-build, offline-ready Mobile, Tablet, and Desktop 3-pane web application starter with optional MiniMax mmx 1.0.31+ multimodality.">
+  <meta name="description" content="Offline-ready Rust and WebAssembly starter for Mobile, Tablet, and Desktop 3-pane web applications with optional MiniMax mmx 1.0.31+ multimodality.">
   <meta name="theme-color" content="#090e1c">
   <meta name="color-scheme" content="dark light">
   <meta name="supported-color-schemes" content="dark light">
@@ -151,7 +151,7 @@
       <div class="rail-section rail-footer-card">
         <p class="rail-eyebrow">PORTABLE RUNTIME</p>
         <p class="rail-note">
-          Zero build step, zero external CDNs, strict <code>127.0.0.1</code> dev server, and 1-command standalone offline HTML export.
+          Rust and WebAssembly, zero external CDNs, strict <code>127.0.0.1</code> dev server, and 1-command standalone offline HTML export.
         </p>
         <span class="status-badge" id="rail-runtime-badge">Zero-CDN Ready</span>
       </div>
@@ -166,7 +166,7 @@
             <p class="eyebrow">MOBILE · TABLET · DESKTOP 3-PANE · HARNESS-AGNOSTIC</p>
             <h1>Build fast, offline-capable web studios that stay clean across every device.</h1>
             <p class="lead">
-              A production-ready Python + plain HTML/CSS/JS starter engineered for phones, portrait &amp; landscape tablets, and wide desktop screens<span class="mmx-feature"> — with optional MiniMax <code>mmx 1.0.31+</code> multimodality whenever your app needs AI</span>.
+              A production-ready Rust + WebAssembly starter engineered for phones, portrait &amp; landscape tablets, and wide desktop screens<span class="mmx-feature"> — with optional MiniMax <code>mmx 1.0.31+</code> multimodality whenever your app needs AI</span>.
             </p>
             <div class="hero-badges">
               <span class="pill pill-gold">0px Overflow</span>
@@ -213,30 +213,30 @@
               Persisted locally in <code>localStorage</code> with zero backend required. Replace or extend this card with your app's primary workflow.
             </p>
             <ul class="checklist" id="starter-checklist">
-              <!-- template-only:start (tools/bootstrap.py removes this block from new projects) -->
+              <!-- template-only:start (bootstrap removes this block from new projects) -->
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="bootstrap">
-                  <span>Run <code>python tools/bootstrap.py --name ... --slug ...</code></span>
+                  <span>Run <code>cargo run --locked -- bootstrap --name ... --slug ... --dest ...</code></span>
                 </label>
               </li>
               <!-- template-only:end -->
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="banner">
-                  <span>Regenerate <code>04. Documentation/header-banner.png</code> via <code>tools/render_branding.py</code></span>
+                  <span>Regenerate <code>04. Documentation/header-banner.png</code> via <code>cargo run --locked -- branding</code></span>
                 </label>
               </li>
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="qa">
-                  <span>Pass <code>pytest</code>, <code>tools/qa_capture.py</code> &amp; <code>tools/security_audit.py</code></span>
+                  <span>Pass <code>cargo test --locked</code>, browser QA &amp; security audit (<code>qa</code> and <code>audit</code>)</span>
                 </label>
               </li>
               <li>
                 <label class="check-row">
                   <input type="checkbox" data-task-id="bundle">
-                  <span>Export standalone HTML via <code>python -m webapp_starter.cli build</code></span>
+                  <span>Export standalone HTML via <code>cargo run --locked -- build</code></span>
                 </label>
               </li>
             </ul>
@@ -284,7 +284,7 @@
             </p>
 
             <div class="code-box" aria-live="polite">
-              <pre><code id="sandbox-command">python -m webapp_starter.cli mmx text --prompt-file prompt.txt
+              <pre><code id="sandbox-command">cargo run --locked -- mmx text --prompt-file prompt.txt
 # runs: mmx text chat --model MiniMax-M4 --max-tokens 4096 --message user:&lt;prompt.txt&gt; --output json</code></pre>
             </div>
 
@@ -304,13 +304,13 @@
         <article class="studio-card">
           <div class="card-head">
             <div>
-              <p class="eyebrow">OPTIONAL MULTIMODAL ENGINE · SRC/WEBAPP_STARTER/MMX.PY</p>
+              <p class="eyebrow">OPTIONAL MULTIMODAL ENGINE · SRC/MMX.RS</p>
               <h2>Pinned MiniMax <code>mmx 1.0.31+</code> Model Policy</h2>
             </div>
             <span class="opt-pill">Optional Per Project</span>
           </div>
           <p class="card-desc">
-            Every project starts with zero hard AI dependencies (<code>cli doctor</code> exits 0 even without <code>mmx</code>). Whenever an app opts into MiniMax, route all calls through <code>mmx.py</code> so these latest models and Windows safeguards stay locked.
+            Every project starts with zero hard AI dependencies (<code>cargo run --locked -- doctor</code> exits 0 even without <code>mmx</code>). Whenever an app opts into MiniMax, route all calls through <code>mmx.rs</code> so these latest models and Windows safeguards stay locked.
           </p>
 
           <div class="model-grid">
@@ -360,26 +360,26 @@
               <span class="status-badge">Verified</span>
             </div>
             <p class="card-desc">
-              Run <code>python -m webapp_starter.cli build</code> to inline CSS, JS, and local assets into <code>dist/webapp-starter-standalone.html</code>. Open it anywhere — air-gapped desktop, iPad, or phone — with zero external network requests.
+              Run <code>cargo run --locked -- build</code> to inline WebAssembly, CSS, browser glue, and local assets into <code>dist/webapp-starter-standalone.html</code>. Open it anywhere — air-gapped desktop, iPad, or phone — with zero external network requests.
             </p>
             <dl class="kv-list">
               <div class="kv-row"><dt>External Fonts / CDNs</dt><dd>0 (System font stack + inline SVG)</dd></div>
               <div class="kv-row"><dt>Local Dev Binding</dt><dd><code>127.0.0.1</code> strictly (never <code>0.0.0.0</code>)</dd></div>
               <div class="kv-row"><dt>Reading Mode &amp; A11y</dt><dd><code>theme-color</code>, <code>color-scheme</code>, ARIA, print CSS</dd></div>
-              <div class="kv-row"><dt>Secret Hygiene</dt><dd><code>tools/security_audit.py</code> + root tidiness test</dd></div>
+              <div class="kv-row"><dt>Secret Hygiene</dt><dd><code>cargo run --locked -- audit</code> + root tidiness test</dd></div>
             </dl>
           </article>
 
           <article class="studio-card">
             <div class="card-head">
               <div>
-                <p class="eyebrow">PLAYWRIGHT + LIVE BROWSER QA</p>
+                <p class="eyebrow">RUST + LIVE BROWSER QA</p>
                 <h2>Responsive Breakpoint Matrix</h2>
               </div>
               <span class="status-badge">6 Captures</span>
             </div>
             <p class="card-desc">
-              <code>tools/qa_capture.py</code> and <code>tests/test_e2e_browser.py</code> assert <strong>0 console errors</strong>, <strong>0px horizontal overflow</strong>, and <strong>≥ 44×44px tap targets</strong> across all form factors:
+              <code>cargo run --locked -- qa</code> checks <strong>0 console errors</strong>, <strong>0px horizontal overflow</strong>, and <strong>≥ 44×44px tap targets</strong> across all form factors:
             </p>
             <dl class="kv-list">
               <div class="kv-row"><dt>Mobile</dt><dd><code>360×800</code> &amp; <code>390×844</code> · Bottom dock + safe areas</dd></div>

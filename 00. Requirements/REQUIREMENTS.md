@@ -1,29 +1,21 @@
 # Requirements
 
-## Product brief
+The starter supports projects with different structures and delivery formats. A new project records its audience, first useful task, offline scope, data boundaries and explicit exclusions here. Retain the applicable requirements and their IDs.
 
-This template provides a production-ready starting point for cross-device (**Mobile, Tablet, and Desktop 3-Pane**) Python + zero-build web applications and optional **MiniMax `mmx 1.0.31+`** multimodal studios. A new project instantiated via `tools/bootstrap.py` should replace this brief with its own purpose, target user, smallest useful workflow, and explicit non-goals while keeping the starter requirements that still apply.
-
-| ID | Requirement | Acceptance |
-| :--- | :--- | :--- |
-| **APP-001** | Render cleanly across Mobile (`360–767px`), Tablet (`768–1023px`), and Desktop 3-Pane (`>= 1024px / 1200px+`). | Playwright E2E and `tools/qa_capture.py` confirm **0px horizontal overflow**, **>= 44×44 px tap targets**, safe-area mobile bottom dock, and zero console/page errors across all tested viewports. |
-| **APP-002** | Provide zero-FOUC theming, keyboard shortcuts, accessibility, and Chrome Reading Mode metadata. | Inline theme boot prevents flash of unstyled content across all three themes (`midnight-gold`, `daylight-slate`, `tokyo-night`); `theme-color` and `color-scheme` stay synced; `1`/`2`/`3`, `T`, `[`, `?`, and `Esc` work; `prefers-reduced-motion` and `@media print` are honored. |
-| **APP-003** | Bundle `site/` into a single autonomous offline HTML file with zero external CDNs. | `python -m webapp_starter.cli build` outputs `dist/<slug>-standalone.html`; `bundler.find_external_dependencies()` returns `[]` and Playwright confirms zero external HTTP(S) requests. |
-| **APP-004** | Serve local development builds strictly on loopback (`127.0.0.1`). | `python -m webapp_starter.cli serve` binds only to `127.0.0.1` with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. |
-| **APP-005** | Make a deployed copy installable as an app and usable offline. | `site/manifest.webmanifest` (`display: standalone`, relative `start_url`/`scope`), `site/sw.js` precaching the shell, and `site/icons/` pass the manifest/service-worker checks and the Playwright installability + offline reload test; the standalone bundle contains no manifest or service worker. |
-| **TPL-001** | Bootstrap a new standalone app in one command with optional `--without-mmx`. | `python tools/bootstrap.py --name ... --slug ... [--without-mmx] --render-banner` renames `src/<pkg>`, updates metadata and branding, resets `project-status.json` to stage `00`, clears project bug entries, and passes `security_audit.py`. |
-| **TPL-002** | Keep repository governance, `00–05` lifecycle docs, and agent skills synchronized across harnesses. | `tests/test_project_hygiene.py` enforces root allowlist tidiness, `project-status.json` schema, UTF-8/zero-NUL markdown, version parity, and byte-identical `.agents/skills/` ↔ `.github/skills/`. |
-| **TPL-003** | Enforce portable paths and zero secret leakage across machines and cloud sessions. | `src/webapp_starter/paths.py` discovers repo root dynamically via `pyproject.toml`; `tools/security_audit.py` reports 0 secrets, private keys, or hardcoded personal profile paths. |
-| **TPL-004** | Ship a reusable bug log and verification matrix with every generated project. | `03. Testing/BUG_REPORT.md` and `03. Testing/TESTING.md` travel with the template; `tools/bootstrap.py` preserves instructions and resets the project log to empty. |
-| **TPL-006** | Let derived projects track, inspect and apply boilerplate updates, and keep a public sibling registry. | `project-status.json` records `boilerplate` lineage at bootstrap; `tools/boilerplate_upgrade.py` reports `version`, lists upgrade notes, plans and applies manifest-classified 3-way merges into the renamed package on a branch, and renders the README/PROJECTS registry from `tools/siblings.json`. |
-| **TPL-005** | Provide non-destructive global harness standards sync. | `tools/install_harness_rules.py` installs, checks, and uninstalls delimited rules blocks across Antigravity/Gemini, Claude Code, Codex, OpenCode, and Kilo Code without overwriting user notes. |
-| **TPL-007** | Write user and agent instructions with clear structure, canonical terms, warnings before side effects, and separated command safety tiers. | `04. Documentation/WRITING-GUIDE.md` and `GLOSSARY.md` define condition-first steps, warning-before-action placement, soft readability targets (`<= 20`/`<= 25`/`<= 6`), and separate Read-Only / Local Build / Loopback / Remote tiers in `README.md` and `USER_MANUAL.md`. |
-| **TPL-008** | Give every diagram, image, SVG, and offline HTML view an accessible text equivalent and self-contained zero-CDN packaging. | Every Mermaid diagram has a nearby written equivalent, every `<img>`/`<svg>` has alt/ARIA labeling or `aria-hidden="true"`, and offline HTML loads zero external CDN assets. |
-| **TPL-009** | Enforce objective documentation integrity in CI while surfacing readability guidance as non-blocking advisory output. | `python tools/check_documentation.py` blocks broken local links/anchors, missing text equivalents, and external offline assets in CI and generated apps; `--advisory` exits `0` with readability suggestions. |
-| **MOD-001** | Keep MiniMax `mmx 1.0.31+` strictly optional and policy-enforced when adopted. | `cli doctor` exits `0` without `mmx` (unless `--require-mmx`); when used, `src/webapp_starter/mmx.py` pins `MiniMax-M4`, `MiniMax-H3-Image`, `MiniMax-H3`, `speech-2.8-hd` (+ direct `t2a_v2` HTTPS), `asr-1.0`, `MiniMax-VLM`, and `music-3.0` (blocking `<= music-2.6`). |
-
-## Product decisions for a new app
-
-- Define the primary user workflow, target devices (phone, tablet, desktop), offline requirements, and data persistence boundaries.
-- Decide explicitly whether optional MiniMax multimodal AI (`MOD-001`) is enabled or disabled (`--without-mmx`).
-- Record any API/storage boundaries, secret handling rules (never committed to Git), and degraded/offline UX behavior before moving to [`01. Planning/PLAN.md`](../01.%20Planning/PLAN.md).
+| ID | Requirement and acceptance |
+| --- | --- |
+| APP-001 | Support phones from 360 px, tablets from 768 px and desktops from 1024 px. Check for zero horizontal overflow and primary targets of at least 44 × 44 px. Only the studio requires three panes on wide screens. |
+| APP-002 | Preserve visible keyboard focus, readable contrast, reduced motion and print styles. In the studio exercise theme boot, color metadata, keyboard commands and focus restoration. |
+| APP-003 | Open the standalone HTML from disk with no network traffic, manifest or service worker. |
+| APP-004 | Serve only on 127.0.0.1 with no-store and nosniff. Invalid paths and failed compilations must never return stale app code. |
+| APP-005 | Install the PWA in a subdirectory. Reload offline and switch shell versions without invalidating another app's cache. |
+| TPL-001 | Generate independent named projects with and without MiniMax. Preview changes and reject collisions. |
+| TPL-002 | Keep stages 00–05 and the nine local skills in sync across both skill trees. |
+| TPL-003 | Keep paths portable and private records and secrets out of public outputs. |
+| TPL-004 | Ship a reusable bug log and verification matrix. |
+| TPL-005 | Preview, install and remove managed harness instructions without destroying user edits. |
+| TPL-006 | Record upstream lineage, plan updates, retain customizations, stop on conflicts and report projects awaiting migration. |
+| TPL-007 | Use consistent terms and concise task-based instructions. |
+| TPL-008 | Supply accessible descriptions of diagrams, images and interactive examples. |
+| TPL-009 | Check documentation integrity and version metadata before publishing. |
+| MOD-001 | Keep MiniMax optional. Require mmx 1.0.31 or newer when explicitly requested. Test policies without live credentials. |

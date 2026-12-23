@@ -11,7 +11,7 @@
 
    Raise VERSION after a change to the shell, so that phones pick up the new files. */
 const APP = 'webapp-starter';
-const VERSION = 1;
+const VERSION = 2;
 const SCOPE = self.registration.scope;
 const PREFIX = `${APP}:${new URL(SCOPE).pathname}:`;
 const CACHE = `${PREFIX}v${VERSION}`;

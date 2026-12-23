@@ -2,6 +2,6 @@
   "name": "WebApp Starter",
   "slug": "webapp-starter",
   "kind": "template",
-  "stage": "04",
-  "focus": "Maintain the cross-device boilerplate, 00-05 project lifecycle structure, optional MiniMax mmx 1.0.31+ client, and multi-harness governance."
+  "stage": "03",
+  "focus": "Validate the Rust and WebAssembly starter, offline HTML, PWA, native binaries and generated projects."
 }
