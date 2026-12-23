@@ -8,7 +8,13 @@ use std::path::Path;
 fn common(b: &mut Browser) -> Result<()> {
     b.until("document.readyState==='complete'")
         .context("Document not loaded")?;
-    b.check("document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth")?;
+    let overflow=b.eval(r#"(() => {
+        const width = Math.max(document.documentElement.scrollWidth,document.body.scrollWidth);
+        if (width <= innerWidth) return null;
+        const nodes = [...document.body.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > innerWidth && !e.closest('[inert]')).slice(0,8);
+        return {width,viewport:innerWidth,nodes:nodes.map(e=>e.id||e.className)};
+    })()"#)?;
+    ensure!(overflow.is_null(), "Horizontal overflow: {overflow}");
     let small=b.eval(r#"[...document.querySelectorAll('button,[role=button],a.primary-btn,.check-row')].filter(e=>{let r=e.getBoundingClientRect();return e.getClientRects().length && getComputedStyle(e).visibility!=='hidden' && (r.width<43.99||r.height<43.99)}).map(e=>e.id||e.className)"#)?;
     ensure!(small == json!([]), "Small targets: {small}");
     b.check("!!document.documentElement.lang && !!document.title && !!document.querySelector('meta[name=viewport]')")?;

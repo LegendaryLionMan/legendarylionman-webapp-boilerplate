@@ -171,6 +171,10 @@ kbd {
   min-width: 0;
 }
 
+.header-actions {
+  flex: none;
+}
+
 .brand-cluster {
   display: flex;
   align-items: center;
@@ -989,6 +993,13 @@ body.has-drawer-open {
   .toast {
     bottom: 24px;
   }
+}
+
+/* Let the title truncate before tablet controls collide on wider system fonts. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-header { gap: 8px; }
+  .header-tabs { gap: 2px; }
+  .tab-btn { padding-inline: 8px; }
 }
 
 @media (min-width: 900px) {
