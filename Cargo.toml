@@ -1,0 +1,28 @@
+[package]
+name = "webapp-starter"
+version = "1.1.11"
+default-run = "webapp-starter"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.23"
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls", "json"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+tiny_http = "0.12"
+toml = "1"
+tungstenite = "0.30"
+url = "2"
+walkdir = "2"
+
+[profile.release]
+strip = true

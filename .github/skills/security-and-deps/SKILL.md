@@ -1,60 +1,46 @@
 ---
 name: security-and-deps
 description: >-
-  Run the blocking release Security Gate (credentials check, .gitignore completeness &
-  tracked-ignored verification, static checks, workflow hardening, and CycloneDX SBOM),
-  manage time-boxed .security-ignore.json waivers, inspect dependency health & licenses,
-  and toggle opt-in dependency PRs.
+  Review Rust dependency and release security gates, scan credentials, path
+  boundaries, local serving, remote update trust and workflows, and manage
+  documented waivers and opt-in dependency automation.
 ---
 
-# Security Gate, Credentials/.gitignore Audit & Opt-In Dependencies
+# Security gate and Cargo dependency hygiene
 
-## 1. Local & Release Security Gate (`tools/security_gate.py`)
-
-Run before every commit and automatically as a **blocking job** in `.github/workflows/release.yml` (via `security-scan.yml`) before every GitHub Release:
+## 1. Read-only and offline checks
 
 ```powershell
-# Offline PR/pre-commit check (credentials + .gitignore + static + workflows)
-python tools/security_gate.py --profile webapp --offline --fail-on high
-
-# Full report + CycloneDX 1.5 SBOM export (clean .tmp/ before commit)
-python tools/security_gate.py --profile webapp --fail-on high --out .tmp/SECURITY-REPORT.md --sbom-out .tmp/sbom.cdx.json
+cargo run --locked -- audit
+cargo run --locked --bin security -- --profile webapp --offline --fail-on high
+cargo run --locked --bin deps-check -- --profile webapp --offline --markdown
 ```
 
-What blocks at `high` / `critical` on every release:
-1. **Credentials Check**: forbids `.env`, `.env.*` (except `.env.example`/`.sample`/`.template`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `credentials*.json`, `*service-account*.json`, `secrets.*`, `.pypirc`, `.npmrc`, `id_rsa*`, `id_ed25519*`, private-key blocks, credentialed URIs, hardcoded secret/token literals, and `gitleaks` hits.
-2. **`.gitignore` Completeness & Tracked-Ignored Verification**: checks that `.gitignore` ignores all mandatory secret/credential patterns (`high`) and build/runtime patterns (`medium`), and checks `git ls-files -i -c --exclude-standard` for tracked files matching `.gitignore`.
-3. **Vulnerability & Static Checks**: `pip-audit`, `npm audit`, `bandit`, zero-`0.0.0.0` bind / `eval` / `exec` / `shell=True`, external assets in offline `dist/*.html`, and GitHub Actions script-injection / missing `permissions:` / `zizmor`.
+The release security workflow blocks high or critical findings. Keep tracked credentials, private paths, environment files, private keys, credentialed URIs and ignored artifacts out of commits. Review both staged and untracked changes. Inspect the direct Cargo manifest and locked transitive dependency inventory. Use locked builds so checked dependencies match release builds.
 
-### Time-Boxed Waivers (`.security-ignore.json`)
-
-Never silence a real credential or vulnerability. For rare reviewed exceptions (non-credential):
-```json
-[
-  {
-    "id": "workflows.missing_permissions:.github/workflows/example.yml",
-    "reason": "Reviewed upstream workflow syntax",
-    "expires_at": "2027-03-01"
-  }
-]
-```
-Expired waivers automatically raise a blocking `high` (`expired_security_waiver`) failure.
-
-## 2. Opt-In Dependency Checks (`tools/deps_check.py`)
-
-Automated dependency PRs are **OFF by default** (`"auto_pr": false` in `tools/deps-policy.json` and `open-pull-requests-limit: 0` in `.github/dependabot.yml`) so dormant projects stay noise-free.
-
-- Inspect offline: `python tools/deps_check.py --profile webapp --offline --markdown`
-- Inspect live PyPI / license / cooldown status: `python tools/deps_check.py --profile webapp --markdown`
-- Enable automated safe non-major PRs per project (any one of):
-  1. Set `"auto_pr": true` in `tools/deps-policy.json`
-  2. Set repo variable `DEPS_AUTO_PR=true` (`gh variable set DEPS_AUTO_PR --body true`)
-  3. Trigger **Actions -> Dependency Check -> Run workflow -> `open_pr: true`**
-
-## 3. GitHub Security Features Sync
+For a report and CycloneDX SBOM create .tmp first and run:
 
 ```powershell
-python tools/boilerplate_upgrade.py security-sync --repo OWNER/NAME
-python tools/boilerplate_upgrade.py security-sync --all-fleet
+cargo run --locked --bin security -- --profile webapp --fail-on high --out .tmp/SECURITY-REPORT.md --sbom-out .tmp/sbom.cdx.json
 ```
-Enables Dependabot vulnerability alerts, automated security fixes, secret scanning, push protection, and CodeQL default setup.
+
+Without --offline this check may perform network lookups. Keep generated reports and scratch files out of commits.
+
+## 2. Threat review for Rust tools and browser runtime
+
+- Generator: validate name, slug, version, source and destination; canonicalize roots and constrain resolved output paths. Reject symlinks or traversal that could write outside the intended project. Preview bootstrap and upgrade changes before mutation. Verify the tree is clean before applying updates, use temporary staging and recover safely from partial writes.
+- Browser: bind loopback servers only to 127.0.0.1. Validate request paths and resolve assets inside configured site roots. Keep PWA cache scope isolated, reject remote asset references in standalone HTML, and never accept prompt or HTML content as executable application code.
+- Rust: prefer safe APIs, contextual Result errors and explicit subprocess arguments; never interpolate untrusted strings into a shell. Review FFI pointer/length handling and ensure JS browser glue reads only valid Wasm memory ranges.
+- Remote operations: inspect upstream repository URL, tag, revision and manifest before fetching/applying changes. Review generated release commands and workflow permissions. Use the approved release workflow rather than manually publishing tags. Keep secrets in the owner's GitHub secret storage or approved environment.
+
+## 3. Waivers and dependency automation
+
+Never waive a real secret or an unresolved critical vulnerability. For rare reviewed non-credential exceptions, record the exact finding ID, reason and expiration in .security-ignore.json. Expired waivers are blocking.
+
+Automated dependency PRs default to off. Inspect live registry updates with:
+
+```powershell
+cargo run --locked --bin deps-check -- --profile webapp --markdown
+```
+
+This contacts dependency registries. Review licenses, version ranges, advisories, update rationale and Cargo.lock changes. To enable the weekly grouping of safe non-major updates, set auto_pr to true in tools/deps-policy.json, request the DEPS_AUTO_PR repository variable, or run the Dependency Check workflow with open_pr true. Review that repository-level change with the owner. The separate Dependabot configuration remains an explicit opt-in. The deps-check --apply-safe-updates flag writes Cargo.lock, so review candidates before using it.

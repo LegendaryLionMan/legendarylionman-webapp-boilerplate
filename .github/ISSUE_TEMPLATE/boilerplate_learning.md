@@ -16,8 +16,8 @@ labels: enhancement
 <!-- Failing/passing test, CI link, reproduction steps, or QA screenshots -->
 
 ## Proposed Boilerplate Files
-- [ ] Tooling (`tools/*.py`)
-- [ ] Python core (`src/webapp_starter/*.py`)
+- [ ] Tooling (`src/bin/`, `src/generator.rs`, `tools/`)
+- [ ] Rust core and WebAssembly (`src/`, `web/`, `Cargo.toml`)
 - [ ] Frontend pattern (`site/`) — reaches siblings through upgrade notes
 - [ ] CI / tests / hygiene (`.github/workflows/`, `tests/`)
 - [ ] Skill or policy doc (`.agents/skills/`, `04. Documentation/`)

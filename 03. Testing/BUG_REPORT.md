@@ -5,7 +5,7 @@ Use this file to resume a debug session, track defects, and keep the evidence be
 ## During a debug session
 
 1. Read the active findings before testing. Update the matching case when a defect is already recorded. Assign the next unused `BUG-###` ID to a new finding and keep the ID if it is closed or reopened.
-2. Record what you tested, what you saw, and how to repeat it. Distinguish source inspection, unit tests, Playwright E2E runs, and manual browser checks. Include the Git revision or working changes and viewport/OS setup.
+2. Record what you tested, what you saw, and how to repeat it. Distinguish source inspection, unit tests, Chromium E2E runs, and manual browser checks. Include the Git revision or working changes and viewport/OS setup.
 3. Update the finding and active index together. Add a short debug-session entry with the affected IDs, what changed, and the next useful check.
 4. Close a defect as fixed only after the relevant retest passes. Record the fix revision and outcome. If a retest is still pending, mark it **Fixed, retest pending**.
 
@@ -13,7 +13,7 @@ Use this file to resume a debug session, track defects, and keep the evidence be
 
 **Severity:** `Critical` (data loss or unusable app), `High` (blocked core workflow), `Medium` (important issue with workaround), `Low` (minor or cosmetic).
 
-Keep credentials, `.env` values, and raw logs out of Git. Keep project findings and debug sessions below `<!-- project-bug-log -->`; `tools/bootstrap.py` inherits these instructions and starts every new project with an empty log.
+Keep credentials, `.env` values, and raw logs out of Git. Keep project findings and debug sessions below `<!-- project-bug-log -->`; `cargo run --locked -- bootstrap` inherits these instructions and starts every new project with an empty log.
 
 <details>
 <summary>Copyable entries</summary>
@@ -32,7 +32,7 @@ Keep credentials, `.env` values, and raw logs out of Git. Keep project findings 
 **Title.** Short description of the symptom.
 **Current state.** Severity, status, and latest verification date and revision.
 **Impact.** Who or what is affected. Link a requirement ID from `00. Requirements/REQUIREMENTS.md`.
-**Setup.** Revision or working changes, OS, browser/viewport, and Python version.
+**Setup.** Revision or working changes, OS, browser/viewport, and Rust version.
 **Reproduction.** Steps or command, expected behavior, observed result, and frequency.
 **Evidence.** Date, evidence type, and result. Link a file/line, test, or sanitized log.
 **Diagnosis.** Suspected or confirmed root cause.

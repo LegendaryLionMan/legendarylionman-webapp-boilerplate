@@ -1,38 +1,29 @@
 ---
 name: boilerplate-contribute
 description: >-
-  Promote a reusable bug fix, tool, CI improvement, UX pattern or optional
-  MiniMax mmx safeguard discovered in a derived sibling web app back upstream
-  to LegendaryLionMan/legendarylionman-webapp-boilerplate, so every sibling
-  can receive it through boilerplate upgrades.
+  Promote reusable fixes and improvements from derived web apps to the Rust
+  boilerplate, with focused tests, documentation and an upstream contribution
+  that future sibling upgrades can consume.
 ---
 
-# Upstream Boilerplate Contribution Workflow (Sibling → Boilerplate)
+# Upstream contributions
 
-Use this skill when work in a derived web app uncovers a fix or improvement that benefits **every** sibling, or when you are tempted to fork a `managed` boilerplate file (see `tools/boilerplate-manifest.json`).
+Use this skill when a derived project uncovers a shared defect or improvement. Read tools/boilerplate-manifest.json before modifying managed files.
 
-## 1. Promote or Keep Local?
+## 1. Decide scope
 
-### Promote upstream
-- Bugs in shared code: `tools/*.py` (security audit, QA capture, branding, icons, bootstrap), `src/<package>/{paths,mmx,bundler,cli}.py`, shared tests and CI workflows.
-- Cross-device UX, accessibility, theming, PWA or offline-bundle patterns that are not tied to the app's content.
-- Optional MiniMax `mmx 1.0.31+` safeguards (CLI flags, Windows quirks, retries, output parsing).
-- Governance and tidiness rules, skills, and missing configuration hooks that would let a sibling avoid forking a managed file.
+Promote reusable Rust host or Wasm logic, security tooling, bootstrap and upgrade safeguards, CI, PWA and accessible responsive UI patterns. Keep app-specific branding, data, requirements, domain logic and pipeline details in the sibling.
 
-### Keep in the sibling
-- App content, data pipelines, domain logic, stories, branding, screenshots and requirements.
-- Anything that only one app needs, or theories without a test or reproduction.
+## 2. Generalize and verify
 
-## 2. Sanitize and Prove It
+- Replace app-specific identifiers with template defaults and remove private inputs, paths, credentials and data.
+- Reproduce the issue with a focused test or a documented browser scenario. Add regression coverage when the current test suite would miss the failure.
+- Preserve sibling-specific project-owned files and extension points.
+- Synchronize documentation and mirrored skills, and add an Upgrade notes for derived projects subsection under CHANGELOG.md [Unreleased].
+- Run cargo test --locked, cargo run --locked -- audit, cargo run --locked -- build and cargo run --locked -- upgrade registry --check. Run QA and security gates as required by the complete QA skill.
 
-1. Replace app identifiers with the template's (`webapp_starter`, `WebApp Starter`, `webapp-starter`) so the fix renames cleanly into every sibling.
-2. Never carry secrets, personal paths or private data; run `python tools/security_audit.py`.
-3. Add a test in `tests/` that fails without the fix.
+## 3. Deliver and roll out
 
-## 3. Deliver Upstream
+Use a separate upstream checkout and branch from the default branch for the generalized change. Review diffs and tests before pushing or opening a PR. When opening a contribution remotely, include the sibling context, reproduction, and portability or migration notes. For a lightweight proposal use the repository's Boilerplate Learning Proposal issue template.
 
-1. In a boilerplate checkout, branch from `origin/main` as `learn/<short-topic>`.
-2. Apply the generalized change, mirror skill edits in `.agents/skills/` and `.github/skills/` byte for byte, and add a CHANGELOG entry with `### Upgrade notes for derived projects`.
-3. Run `python -m pytest tests/ -q`, `python tools/security_audit.py` and `python tools/boilerplate_upgrade.py registry --check`, then open a PR with `gh pr create`.
-4. **Lightweight path** while busy in a sibling: open a *Boilerplate Learning Proposal* issue upstream (`.github/ISSUE_TEMPLATE/boilerplate_learning.md`) with the sibling repo, commit, file pointers and evidence.
-5. After the release, roll it out with the `boilerplate-upgrade` skill (section 3).
+After the upstream release, use boilerplate-upgrade to plan and deliver the reusable change to derived projects. Cross-major migrations need their own planned work.

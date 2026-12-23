@@ -1,45 +1,65 @@
 ---
 name: boilerplate-upgrade
 description: >-
-  Check a project's recorded WebApp Boilerplate version against the latest
-  upstream release, read the CHANGELOG upgrade notes, apply manifest-classified
-  3-way upgrades on a branch, adopt projects that predate lineage tracking, and
-  keep the public sibling registry and fleet status current.
+  Inspect project lineage, compare trusted upstream versions, plan and apply
+  manifest-classified three-way updates, and track sibling migration and CI
+  status using the Rust generator.
 ---
 
-# Boilerplate Lineage & Upgrade Workflow
+# Boilerplate lineage and upgrades
 
-Follow the contract in `04. Documentation/BOILERPLATE-UPGRADES.md`. Every command is `python tools/boilerplate_upgrade.py <command>`.
+Follow 04. Documentation/BOILERPLATE-UPGRADES.md. The generator uses the upstream manifest and exact Git revisions.
 
-## 1. "What is your boilerplate version vs latest?"
+## 1. Inspect lineage
 
-1. Run `python tools/boilerplate_upgrade.py version` (`--json` for tools, `--offline` without network).
-2. Report the recorded repo, version, revision, `verified` and `synced_at` of the `boilerplate` block in `project-status.json`, the latest upstream release, and the status (`up-to-date`, `update-available`, `ahead`, `untracked`, `unverified`, `partial`).
-3. If the status is `untracked` or the lineage block is non-standard (a list, Portuguese keys, a `v` prefix), offer:
-   ```powershell
-   python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>
-   ```
-4. If the status is `unverified` (a *Use this template* copy or an archive: bootstrap could not prove which upstream commit it came from), run `python tools/boilerplate_upgrade.py verify --write`. When nothing matches, show the closest commit and its differing files and ask the owner for the baseline (`adopt --version X.Y.Z --revision <sha>`). Never guess it: `upgrade --apply` refuses an unverified baseline.
-5. If the status is `partial`, an earlier `--managed-only` run left merge files pending: finish with `upgrade --apply` (without the flag).
+```powershell
+cargo run --locked -- upgrade version --offline
+cargo run --locked -- upgrade version
+```
 
-## 2. Applying an Upstream Fix or Enhancement Safely
+The first command reads local evidence. The second may contact upstream. Report recorded repository, version, revision, verification, pending files, latest version and status.
 
-1. **Read the release notes first**: `python tools/boilerplate_upgrade.py upgrade --check`. Every `### Upgrade notes for derived projects` subsection between the project's version and the target lists manual steps — changes to project-owned files (`site/**`, `pyproject.toml`, `README.md`, stage docs) only arrive this way.
-2. **Preview**: `python tools/boilerplate_upgrade.py upgrade --plan`. Confirm that project-owned files appear as skipped and that `src/webapp_starter/...` paths map to `src/<package>/...`.
-3. **Apply on a branch** (clean working tree required): `python tools/boilerplate_upgrade.py upgrade --apply`. `--managed-only` leaves `merge` files such as `AGENTS.md`, `ci.yml`, `cli.py` for later: they are written to `pending` and the recorded version does not move until a full apply brings them in. If a project's lineage was advanced by a pre-1.1.x `--managed-only` run, re-plan with `--from <last fully merged X.Y.Z>` (with `--managed-only` too, that release becomes the baseline and the merge files stay `pending` for a later plain apply).
-4. **Resolve conflicts** (`<<<<<<< project` … `>>>>>>> boilerplate-new` markers), then record the version: `python tools/boilerplate_upgrade.py adopt --version <X.Y.Z>`.
-5. **Do the manual steps** from the upgrade notes, then verify:
-   ```powershell
-   python -m pytest tests/ -q
-   python tools/security_audit.py
-   python tools/qa_capture.py   # when UI files changed
-   ```
-6. Commit, push the `chore/boilerplate-upgrade-vX.Y.Z` branch and open a PR into the default branch.
+Lineage without a verified baseline needs explicit evidence. Compare managed files before writing the verified revision. Adoption writes the lineage and should be used only when the baseline version and commit are established.
 
-## 3. Rolling a Common Fix Out to All Siblings (boilerplate maintainers)
+```powershell
+cargo run --locked -- upgrade verify --offline
+cargo run --locked -- upgrade verify --write
+cargo run --locked -- upgrade adopt --version X.Y.Z --revision COMMIT
+```
 
-1. Fix it here first, with tests, and release it with upgrade notes (`05. Go-Live/RELEASE.md`).
-2. Run `python tools/boilerplate_upgrade.py fleet --markdown` to see which siblings lag (`update-available`), record no or unproven lineage (`untracked`, `unverified`, `partial`), cannot be read (`unavailable`), their CI health (`verified`/`failed`/`pending`/`unknown` for the workflow named in `ci_workflow`) and open PRs.
-3. In each lagging `derived` sibling follow section 2. For `adopted` siblings without lineage, port the fix by hand from the upgrade notes, or `adopt` first.
-4. Keep `tools/siblings.json` current (public repos only; private ones only with the owner's opt-in) and re-render with `python tools/boilerplate_upgrade.py registry --write`.
-5. Render the closing **Related repos** section of every sibling README with `python tools/boilerplate_upgrade.py related --repo OWNER/NAME --dir <checkout> --write`; `fleet` lists `missing` or `stale` sections and the weekly `fleet-check` fails on them.
+If a baseline cannot be proven, obtain the owner's baseline. A v1 sibling requires a dedicated Rust migration rather than a routine v2 manifest apply.
+
+## 2. Plan and apply a compatible Rust upgrade
+
+Inspect upstream release notes, including Upgrade notes for derived projects. Without --offline the following checks may fetch trusted upstream refs into the repository. Worktree changes are not applied.
+
+```powershell
+cargo run --locked -- upgrade --check
+cargo run --locked -- upgrade --plan
+```
+
+Review the target revision, categories, kept-local files, skipped project-owned content, proposed changes and conflicts. The local manifest also protects files classified as project-owned. Confirm a clean working tree before apply. The following command writes changes and creates a branch:
+
+```powershell
+cargo run --locked -- upgrade --apply
+```
+
+Conflicts prevent application, so resolve the proposed changes on a separate branch and rerun after review. Use --managed-only only if intentionally deferring merge files; the generator records pending paths and retains the old fully merged lineage. Later use a full apply to finish. Use --from/--to only for verified explicit revisions and --branch to select the destination branch.
+
+Run the complete Rust verification loop and inspect the resulting diff before committing, pushing or opening a PR. Record manual project-owned changes from the upgrade notes.
+
+## 3. Maintain fleet lineage
+
+Fix reusable problems in the boilerplate first. Publish upgrade notes through the release workflow, then update each derived sibling.
+
+```powershell
+cargo run --locked -- fleet --offline
+cargo run --locked -- fleet --json
+cargo run --locked -- upgrade registry --check
+```
+
+Live fleet checks use GitHub and upstream information. Report unavailable data, migration-pending siblings, out-of-date lineage, failing CI/security and stale related-repository sections. Update tools/siblings.json with public repositories only (private repos require owner permission). Regenerate derived registry files with upgrade registry --write. To write a related-repos block in an intended checkout:
+
+```powershell
+cargo run --locked -- upgrade related --repo OWNER/NAME --dir CHECKOUT --write
+```

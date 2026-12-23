@@ -1,44 +1,44 @@
 ---
 name: webapp-qa-validation
 description: >-
-  Run the full verification loop including pytest unit, hygiene & Playwright E2E
-  tests, multi-viewport qa_capture.py screenshots, security_audit.py secret/path
-  scans, visual image inspection, and live interactive browser checks across
-  Mobile, Tablet, and Desktop. Use before finishing any feature, UI, or tool change.
+  Verify Rust unit and integration tests, Chromium viewport and offline tests,
+  generated applications, reproducible screenshots, security gates and live
+  responsive interactions before release.
 ---
 
-# QA, Security & Live Browser Validation Guide
+# QA and security validation
 
-Execute this full verification loop before committing, handing off to another agent, or shipping a release:
+## 1. Verification loop
 
-## 1. Automated Verification Suite
+Install Rust's wasm32-unknown-unknown target and Chrome/Chromium. Set CHROME_BIN only if discovery fails. Run from the project root.
 
 ```powershell
-python -m webapp_starter.cli status
-python -m webapp_starter.cli doctor --strict
-python -m webapp_starter.cli build
-python -m pytest tests/ -q
-python tools/qa_capture.py
-python tools/security_audit.py
+cargo run --locked -- status
+cargo run --locked -- doctor --strict
+cargo run --locked -- models
+cargo run --locked -- build --format all
+cargo run --locked -- upgrade registry --check
+cargo run --locked -- audit
+cargo test --locked
+cargo run --locked --bin security -- --profile webapp --offline --fail-on high
+cargo run --locked --bin deps-check -- --profile webapp --offline --markdown
+cargo run --locked -- qa --capture
 ```
 
-All commands MUST exit `0`:
-- **`pytest`**: Passes unit tests (`mmx`, `cli`, `bundler`, `bootstrap`, `install_harness_rules`), hygiene tests (root tidiness allowlist, UTF-8/no-NUL bytes, version parity, `.agents/skills/` ↔ `.github/skills/` parity, security scan), and `@pytest.mark.browser` Playwright E2E tests.
-- **`tools/qa_capture.py`**: Regenerates all 6 deterministic screenshots in `qa_screenshots/` asserting **0 console errors**, **0 page errors**, **0px horizontal overflow**, and **`>= 44×44 px` tap targets**. In apps bootstrapped `--without-mmx` it skips the MiniMax views (shot 6 shows Offline instead of Models). It waits for theme toasts to clear before each shot.
-- **Both MiniMax modes**: `tests/test_e2e_browser.py` runs every layout case against the page with `data-mmx-enabled="true"` and `"false"`. In non-AI mode, no `.mmx-feature` element may render or receive focus from real Tab presses. CI's `generated app` jobs repeat the full suite inside freshly bootstrapped projects.
-- **`tools/security_audit.py`**: Reports **0** API keys, tokens, private keys, credentialed DB URIs, or hardcoded personal profile paths.
+Investigate failing exit codes, preserve reproducers and keep 03. Testing/TESTING.md and BUG_REPORT.md current. The browser suite uses Chromium DevTools through the Rust browser harness. The --capture flag writes deterministic screenshots. Inspect every changed PNG at full resolution for clipping, overflow, legibility, contrast and balanced panes.
 
-## 2. Multi-Viewport Visual Inspection (Mandatory)
+For generator or shared feature changes, bootstrap a fresh sample inside an existing .tmp directory (using --dest .tmp/example, with an absent destination), with and without MiniMax. Run the same audit, build, tests and QA from the generated project root.
 
-After generating or modifying `04. Documentation/header-banner.png` or `qa_screenshots/*.png`, inspect every PNG visually at 1:1 scale for:
-- Text clipping, truncation, or overlapping pills/buttons
-- Crisp contrast in both dark (`midnight-gold`, `tokyo-night`) and light (`daylight-slate`) themes
-- Clean mobile bottom dock alignment (`390×844`), tablet portrait/landscape balance (`768×1024`, `1024×768`), and desktop 3-pane proportions (`1440×900`, `1280×800`)
+## 2. Interactive verification
 
-## 3. Live Interactive Browser Validation
+Start a loopback-only dev server.
 
-When UI behavior changes, launch the local server (`python -m webapp_starter.cli serve --port 8765`) and verify interactively in a live browser across Mobile (`390×844`), Tablet (`768×1024` / `1024×768`), and Desktop (`1280×800` / `1440×900`):
-1. Switch views (`Workspace` / `Models` / `Offline`) via clicks, bottom dock, and `1`/`2`/`3` keys.
-2. Cycle all 3 themes (`T` key and header/rail buttons) and confirm reload persistence.
-3. Toggle the desktop rail (`[`), open/close the mobile/tablet inspector drawer, and open/close the `?` shortcuts modal with `Escape`.
-4. Confirm zero console errors and zero horizontal overflow throughout.
+```powershell
+cargo run --locked -- dev --port 8765
+```
+
+Use Chromium at 360×800, 390×844, 768×1024, 1024×768, 1280×800 and 1440×900. Switch all visible views through click and keyboard. Cycle themes, reload to check persistence, tick/reset checklist, toggle desktop rail, operate mobile inspector drawer, and check focus trapping and restoration in the help dialog. Exercise resizing through 1200 px and optional MiniMax modality previews. Confirm 0 page/console errors, 0 horizontal overflow, usable text contrast and 44×44 px targets.
+
+## 3. Distribution checks
+
+Open standalone HTML from the local filesystem with networking disabled and inspect network logs. Check it loads and works with zero HTTP requests. Verify the installable PWA uses a scoped cache, survives offline reload and does not interfere with other apps on the same origin. Test the packaged native executable on loopback. Preserve MiniMax-free behavior in a generated non-AI project.
