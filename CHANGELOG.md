@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- Run CodeQL for Rust, JavaScript and Actions through a versioned workflow. Include the documentation checker and portability tests in managed updates.
+
 ### Breaking changes
 
 - Replace the previous runtime, CLI, project generator and release tooling with Rust. Use Cargo and the wasm32-unknown-unknown target for browser logic.

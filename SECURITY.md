@@ -1,5 +1,7 @@
 # Security Policy
 
+The [CodeQL workflow](.github/workflows/codeql.yml) checks Rust, JavaScript and GitHub Actions on changes to main, pull requests and a weekly schedule. Use advanced setup for this workflow. When adopting the template, review existing code scanning configuration before enabling a second analysis.
+
 ## Reporting a Vulnerability
 
 If you discover a security or privacy issue in **WebApp Starter** (`legendarylionman-webapp-boilerplate`), please report it privately through the repository's **Security → Report a vulnerability** form (GitHub private vulnerability reporting) rather than filing a public issue.
